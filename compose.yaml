@@ -1,8 +1,6 @@
 # copernicus-ems on this machine, with nothing to install but Docker.
 #
 #   docker compose up -d                       the demo, on http://localhost:3009
-#   docker compose --profile mcp up -d         + the MCP server for AI agents:
-#                                              http://127.0.0.1:8769/mcp
 #   docker compose --profile ai up -d llm      a local language model (llama.cpp) for `describe`:
 #                                              http://127.0.0.1:8780/v1 (~2 GB, downloaded once)
 #   docker compose run --rm init               download the Italian floods once (~200 MB)
@@ -10,7 +8,6 @@
 #   docker compose run --rm python             Python, with copernicus_ems to import
 #
 #   COPERNICUS_EMS_PORT     the port of the demo (default 3009)
-#   COPERNICUS_EMS_MCP_DOCKER_PORT  the port of the MCP server in Docker (default 8769)
 #   COPERNICUS_EMS_COUNTRY  the country the demo shows (default Italy)
 #   COPERNICUS_EMS_PLACE_GEOJSON, COPERNICUS_EMS_PLACE
 #                           the boundary (a GeoJSON file, lon/lat) and the name of the
@@ -56,39 +53,10 @@ services:
     build: demo/web
     environment:
       COPERNICUS_EMS_API: http://api:8000
-      # The page says whether the MCP server is on, and how to connect an agent to it.
-      COPERNICUS_EMS_MCP: http://mcp:8769
-      COPERNICUS_EMS_MCP_URL: http://127.0.0.1:${COPERNICUS_EMS_MCP_DOCKER_PORT:-8769}/mcp
     depends_on:
       - api
     ports:
       - "${COPERNICUS_EMS_PORT:-3009}:3000"
-    restart: unless-stopped
-
-  # The library as tools for AI agents (Claude and any MCP client), over
-  # streamable HTTP: http://127.0.0.1:8769/mcp. It reads the same folder as the
-  # demo, so what `init` saved answers offline.
-  mcp:
-    <<: *ems
-    container_name: copernicus-ems-mcp
-    profiles: [mcp]
-    # Only these Host headers are served: a guard against DNS rebinding on a 0.0.0.0 bind.
-    command:
-      - copernicus-ems-mcp
-      - --transport=streamable-http
-      - --host=0.0.0.0
-      - --port=8769
-      - --allowed-host=localhost:*
-      - --allowed-host=127.0.0.1:*
-      - --allowed-host=mcp:*
-      - --allowed-host=copernicus-ems-mcp:*
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8769/health', timeout=4)"]
-      interval: 30s
-      timeout: 5s
-      start_period: 20s
-    ports:
-      - "127.0.0.1:${COPERNICUS_EMS_MCP_DOCKER_PORT:-8769}:8769"
     restart: unless-stopped
 
   # A local language model for `describe`, OpenAI-compatible: http://127.0.0.1:8780/v1.

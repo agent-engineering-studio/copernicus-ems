@@ -6,6 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-29
+
+The library handles data only: a tool server for assistants lives in another
+package and calls the functions below, one call per tool.
+
+### Removed
+
+- **The MCP server**: `copernicus_ems.mcp_server`, the `copernicus-ems-mcp`
+  console script, the `copernicus-ems mcp` command, the `mcp` extra (and the
+  `mcp` dependency), the `mcp` service and profile of `compose.yaml`, the
+  `COPERNICUS_EMS_MCP_*` variables, the MCP page of the documentation and the
+  «Per gli agenti AI» panel of the demo. `make up` now starts the demo only.
+
+### Added
+
+- `copernicus_ems.facts` (`[geo]` extra): what the server's tools did, as
+  typed public functions returning plain dicts: `list_activations`,
+  `activation_summary`, `water_over_a_place`, `compare_products`,
+  `export_observed_events`, `activation_scenes` (the former `find_scenes`
+  tool; the name `find_scenes` stays the one of `copernicus_ems.scenes`),
+  `situation_report_request` (the former prompt), and the helpers
+  `activation_code`, `parse_day`, `hazard_events`, `failure_message` (the
+  error messages the tools gave), `activation_row`, `product_row`,
+  `aoi_rows`. Bad arguments raise `ValueError`.
+- `ANSWER_RULES`: the server's instructions, the rules for whoever words
+  answers from the data, for whoever builds an assistant or a tool server on
+  these functions. Also `ATTRIBUTION`, `NOT_COVERED`, `SCENES_NOTE`,
+  `HAZARDS`. The main names are importable from `copernicus_ems` too, on
+  first use.
+
 ## [0.12.0] - 2026-11-28
 
 ### Changed

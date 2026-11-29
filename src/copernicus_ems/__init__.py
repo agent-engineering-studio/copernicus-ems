@@ -99,9 +99,29 @@ _DESCRIBE = frozenset(
 )
 
 
+# The facts for an assistant (the geo extra), imported on first use for the same reason.
+_FACTS = frozenset(
+    {
+        "ANSWER_RULES",
+        "ATTRIBUTION",
+        "activation_code",
+        "activation_scenes",
+        "activation_summary",
+        "compare_products",
+        "export_observed_events",
+        "failure_message",
+        "list_activations",
+        "situation_report_request",
+        "water_over_a_place",
+    }
+)
+
+
 def __getattr__(name: str) -> Any:
     if name in _DESCRIBE:
         return getattr(import_module("copernicus_ems.describe"), name)
+    if name in _FACTS:
+        return getattr(import_module("copernicus_ems.facts"), name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 

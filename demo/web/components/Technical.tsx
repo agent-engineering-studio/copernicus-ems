@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Agents from "@/components/Agents";
 import { DOCS, Footer, Header } from "@/components/Frame";
 import { ask, day, failed, good, km2 } from "@/lib/format";
 import { useAnswer, useCodeInAddress, useLang } from "@/lib/hooks";
 import { LangContext, TEXT, useText } from "@/lib/i18n";
 import { phrase } from "@/lib/radar";
 import type {
-  Agents as AgentsData,
   CardData,
   DescriptionData,
   Failed,
@@ -474,7 +472,7 @@ function Activation({
   );
 }
 
-export default function Technical({ first, agents }: { first: string | null; agents: AgentsData }) {
+export default function Technical({ first }: { first: string | null }) {
   const [lang, setLang] = useLang();
   const t = TEXT[lang];
   const [code, setCode] = useState<string | null>(first);
@@ -567,7 +565,6 @@ export default function Technical({ first, agents }: { first: string | null; age
             <Activation card={card} asked={radar} description={description} />
           )}
 
-          <Agents agents={agents} />
         </article>
       </main>
 

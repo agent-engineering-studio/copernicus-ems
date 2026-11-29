@@ -70,8 +70,8 @@ empty list means "no saved activation looked here". It never means "no water".
 
 `place_water(place, activation, events)` is the pure function behind it: give
 it the products of one activation (`RapidMapping.observed_events`) and it
-needs no saved copy. The MCP tool [`water_over_place`](mcp.md) does this for
-an agent.
+needs no saved copy. [`facts.water_over_a_place`](facts.md) does this for
+an assistant.
 
 ## In the demo
 

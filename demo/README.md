@@ -18,7 +18,6 @@ With Docker, from the root of the repository:
 ```bash
 docker compose run --rm init   # once: the floods of Italy, about 200 MB, into ./data
 make docker                    # the demo, in the background, on http://localhost:3009
-make up                        # + the MCP server for AI agents, on http://127.0.0.1:8769/mcp
 make down                      # stop everything; the data stays
 ```
 
@@ -52,7 +51,7 @@ should look at the map: it is not a judgment on it.
 `?code=`). The numbers behind each word: the card's numbers and the Python
 that gives them, one row per product of the radar check (verdict, flags, gap
 in hours, independent, km² per class, CSI, POD, FAR, bias), the commands, the
-files, the limits, and the MCP tools for AI agents. `/tecnica?code=EMSR664`
+files and the limits. `/tecnica?code=EMSR664`
 opens it on an activation.
 
 ## Where the radar results come from

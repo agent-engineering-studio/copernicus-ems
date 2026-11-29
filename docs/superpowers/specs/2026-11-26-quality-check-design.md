@@ -81,8 +81,8 @@ Sentinel-1 radar inside the area the map observed, so that:
 - No foundation models, no GPU.
 - No Sentinel-2 / optical check in this part (notebook 06 is a possible
   later flag).
-- No MCP tool and no demo UI in this part: the demo shows it in part 5;
-  an MCP tool can follow once the verdict proves useful.
+- No agent tool and no demo UI in this part: the demo shows it in part 5;
+  an agent tool can follow once the verdict proves useful.
 
 ## Anti-goals (a failure even if it runs)
 

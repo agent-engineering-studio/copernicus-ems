@@ -36,11 +36,12 @@ SUMMARY = (
     "activations, their products, the observed flood polygons and the observation masks "
     "(where the satellite looked) as GeoJSON, and builds on them: areas in km², the water "
     "observed over one place, label rasters and mask-aware scores for flood models, a "
-    "screening of each map against Sentinel-1 radar, checked descriptions, an MCP server."
+    "screening of each map against Sentinel-1 radar, checked descriptions, facts shaped for "
+    "an assistant."
 )
 
 NOTES = """\
-- Install: `pip install copernicus-ems` (extras: `geo`, `ml`, `cdse`, `parquet`, `mcp`, `ai`).
+- Install: `pip install copernicus-ems` (extras: `geo`, `ml`, `cdse`, `parquet`, `ai`).
   Python 3.12+. No account and no key for Rapid Mapping: the data are open (credit
   "Copernicus Emergency Management Service, © European Union"). Only the Sentinel-1
   backscatter (`cdse`) needs a free Copernicus Data Space account.
@@ -79,7 +80,8 @@ DESCRIPTIONS = {
     "and the checks in code that every number, date and name must pass",
     "benchmark.md": "the known cases in CI: 24 real maps with the verdict each must get, and "
     "what the checks of `describe` catch and do not catch",
-    "mcp.md": "the MCP server: tools, transports, ports, Docker, how an agent should use it",
+    "facts.md": "the facts for an assistant: one typed call per question, the rules for "
+    "wording answers (`ANSWER_RULES`), never raw geometry",
     "demo.md": "the demo: a map of the activations, the water over a municipality, the technical "
     "page; with Docker or uv, and its variables",
     "notebooks.md": "eight notebooks on real floods, from a first flood segmentation with "

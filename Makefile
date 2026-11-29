@@ -84,17 +84,16 @@ docker: ## the demo with Docker alone
 	docker compose up -d --build api web
 	@echo "demo: http://localhost:$${COPERNICUS_EMS_PORT:-3009}"
 
-# The demo and the MCP server for AI agents, in the background.
-up: ## the demo and the MCP server, in the background
+# The demo, in the background.
+up: ## the demo, in the background
 	mkdir -p "$${DATA_ROOT:-data}/copernicus-ems"
-	docker compose --profile mcp up -d --build
+	docker compose up -d --build
 	@echo "demo: http://localhost:$${COPERNICUS_EMS_PORT:-3009}"
-	@echo "MCP:  http://127.0.0.1:$${COPERNICUS_EMS_MCP_DOCKER_PORT:-8769}/mcp"
 
 # Follow the logs of the containers.
 logs: ## follow the logs of the containers
-	docker compose --profile mcp logs -f --tail=50
+	docker compose logs -f --tail=50
 
-# Stop the demo and the MCP server, remove their containers (the data downloaded stays).
+# Stop the demo, remove their containers (the data downloaded stays).
 down: ## stop the containers (the data stays)
-	docker compose --profile mcp --profile tools down --remove-orphans
+	docker compose --profile tools down --remove-orphans

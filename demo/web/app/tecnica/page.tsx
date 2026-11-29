@@ -1,5 +1,4 @@
 import Technical from "@/components/Technical";
-import { agents } from "@/lib/agents";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
 
@@ -7,5 +6,5 @@ type Params = Promise<Record<string, string | string[] | undefined>>;
 export default async function Page({ searchParams }: { searchParams: Params }) {
   const asked = (await searchParams).code;
   const code = (Array.isArray(asked) ? asked[0] : asked)?.trim().toUpperCase() ?? "";
-  return <Technical first={/^EMSR\d{1,5}$/.test(code) ? code : null} agents={await agents()} />;
+  return <Technical first={/^EMSR\d{1,5}$/.test(code) ? code : null} />;
 }

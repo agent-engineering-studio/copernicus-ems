@@ -1,6 +1,6 @@
 [project]
 name = "copernicus-ems"
-version = "0.12.0"
+version = "0.13.0"
 description = "Client for Copernicus EMS Rapid Mapping: activations, observation masks, observed flood extents"
 readme = "README.md"
 keywords = ["copernicus", "emergency management", "rapid mapping", "flood", "geojson", "disaster", "remote sensing"]
@@ -35,14 +35,11 @@ ml = ["copernicus-ems[geo]", "numpy>=1.26", "rasterio>=1.4"]
 cdse = ["copernicus-ems[ml]"]
 # GeoParquet export.
 parquet = ["copernicus-ems[geo]", "pyarrow>=17"]
-# MCP server for LLM agents: copernicus-ems mcp.
-mcp = ["copernicus-ems[geo]", "mcp>=2.3"]
 # Model-written descriptions of each activation (Claude; a local server needs nothing more).
 ai = ["copernicus-ems[geo]", "anthropic>=2.14"]
 
 [project.scripts]
 copernicus-ems = "copernicus_ems.cli:main"
-copernicus-ems-mcp = "copernicus_ems.mcp_server:main"
 
 [project.urls]
 Homepage = "https://github.com/agent-engineering-studio/copernicus-ems"
@@ -56,7 +53,6 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "anthropic>=2.14",
-    "mcp>=1.20",
     "mypy>=1.13",
     "numpy>=1.26",
     "pyarrow>=17",
