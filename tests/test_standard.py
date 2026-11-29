@@ -42,7 +42,7 @@ EXTRAS = {
     "quality": {"numpy", "rasterio"},
     "agreement": {"numpy", "rasterio", "shapely", "pyproj"},
     "sentinelhub": {"numpy", "rasterio", "shapely", "pyproj"},
-    "mcp_server": {"mcp", "mcp_types", "starlette", "pyarrow"},
+    "facts": {"pyarrow"},
     "describe": {"anthropic"},
 }
 

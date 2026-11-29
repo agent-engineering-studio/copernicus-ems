@@ -225,7 +225,6 @@ how far the Sentinel-1 radar backs each map, in plain words. A second page,
 ```bash
 docker compose run --rm init   # once: the floods of Italy (~200 MB) into ./data
 make docker                    # the demo, in the background: http://localhost:3009
-make up                        # + the MCP server for AI agents: http://127.0.0.1:8769/mcp
 make down                      # stop everything; the data stays
 ```
 
@@ -234,9 +233,7 @@ for the activations you check with `make radar CODE=EMSR664` (needs CDSE
 credentials and Processing Units, PU). More in
 [demo/README.md](demo/README.md).
 
-**For AI agents.** The page says whether the MCP server is on and how to
-connect Claude Code to it (`claude mcp add --transport http copernicus-ems
-http://127.0.0.1:8769/mcp`). The [agent skill](skills/copernicus-ems/SKILL.md)
+**For AI agents.** The [agent skill](skills/copernicus-ems/SKILL.md)
 teaches an agent the library and its traps: drop it in `~/.claude/skills/`,
 or give it to any agent as context.
 
@@ -267,7 +264,7 @@ $DATA_ROOT/copernicus-ems/
 │   └── …
 ├── EMSR762/
 │   └── …
-└── exports/                             # the MCP server's export_* tools
+└── exports/                             # facts.export_observed_events
 ```
 
 Every flood mapped in Italy since 2023 takes about **200 MB** (14
@@ -558,19 +555,23 @@ repeats the cross-validation under that rule (0 PU): over all floods, independen
 CSI goes from 0.17 to 0.23, nearly all from one map.
 See [Notebooks](https://agentengineering.it/copernicus-ems/notebooks/).
 
-### Ask an agent (MCP server, `[mcp]` extra)
+### Facts for an assistant (`[geo]` extra)
 
-```bash
-pip install 'copernicus-ems[mcp]'
-claude mcp add copernicus-ems -- copernicus-ems mcp
+```python
+from copernicus_ems import RapidMapping
+from copernicus_ems.facts import ANSWER_RULES, activation_summary
+
+async with RapidMapping() as ems:
+    summary = await activation_summary(ems, "EMSR664")
 ```
 
-Claude (or any MCP client) gets five tools: `list_activations`,
-`activation_summary`, `compare_products`, `export_observed_events`,
-`find_scenes`. They
+`copernicus_ems.facts` has the functions an assistant or a tool server
+calls: `list_activations`, `activation_summary`, `water_over_a_place`,
+`compare_products`, `export_observed_events`, `activation_scenes`. They
 answer with computed facts (km², observation times, per AOI) and file
-paths, never thousands of polygons. Details:
-[MCP server](https://agentengineering.it/copernicus-ems/mcp/).
+paths, never thousands of polygons; `ANSWER_RULES` is the text that tells
+the model what the data means. The library serves no tools itself. Details:
+[Facts for assistants](https://agentengineering.it/copernicus-ems/facts/).
 
 ### Handle errors
 

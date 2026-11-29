@@ -113,12 +113,12 @@ of shape is a new version and a message to limen-v3.
 
 ## Non-goals
 
-- No chat, no question box, no model call from the demo or the MCP server.
+- No chat, no question box, no model call from the demo or the agent tools.
 - No municipalities, no geocoding of the places named (Limen's job), no
   translation of other fields, no summary of the bulletins' web pages (only
   their titles and links).
 - No change to EMS data or to the radar files.
-- No MCP tool in this step (may follow once the file proves useful).
+- No agent tool in this step (may follow once the file proves useful).
 
 ## Anti-goals
 

@@ -105,7 +105,7 @@ $DATA_ROOT/copernicus-ems/
 │   └── …
 ├── EMSR762/
 │   └── …
-└── exports/                             # the MCP server's export_* tools
+└── exports/                             # facts.export_observed_events
 ```
 
 Every flood mapped in Italy since 2023 takes about **200 MB** (14

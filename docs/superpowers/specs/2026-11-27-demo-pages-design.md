@@ -15,14 +15,14 @@ beside each Sentinel-1 pair, but nobody sees them. The quality spec
 promised the demo would say, in plain words, "the radar confirms this map"
 or "this map may be partial". Today the demo is one page that mixes the
 plain story (three steps, the card) with the technical parts (the Python,
-the MCP tools). Split it:
+the agent tools). Split it:
 
 - **The plain page** (`/`), for anyone: where the water was, where the
   satellite looked, and **how far to trust each map**, in words, with no
   scores and no code.
 - **The technical page** (`/tecnica`), for those who build on it (Limen,
   researchers, agents): the numbers behind every word, the scores, the
-  files, the Python and CLI that produce them, the MCP tools.
+  files, the Python and CLI that produce them, the agent tools.
 
 ## Where the radar results come from (owner's choice, 2026-11-27)
 
@@ -113,7 +113,7 @@ activation:
 - No new analysis, no PAI, no municipalities, no Limen data.
 - No fetching or computing from the demo: it never spends PU and never runs
   the detector; it reads what the commands wrote.
-- No MCP tool for the radar results (may follow).
+- No agent tool for the radar results (may follow).
 - No LLM text (the later part B).
 - No change to the library's file formats.
 

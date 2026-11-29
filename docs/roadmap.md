@@ -9,7 +9,7 @@ missing, so the AI features below build on it instead of beside it.
 !!! info "Two rules for everything on this page"
     1. **The core stays small.** One dependency (`httpx`), typed, offline
        tests. AI and geo features arrive as **optional extras**
-       (`copernicus-ems[geo]`, `[ml]`, `[mcp]`) or as separate packages,
+       (`copernicus-ems[geo]`, `[ml]`, `[ai]`) or as separate packages,
        never as new hard dependencies.
     2. **Numbers are computed, never generated.** When a language model is
        involved, it orchestrates and explains; areas, counts, dates and
@@ -23,8 +23,8 @@ flowchart LR
     CORE --> GEO["[geo]<br/>masks as GeoJSON · GeoParquet · stats"]
     GEO --> ML["[ml]<br/>tri-state label rasters · chips<br/>Sentinel-1/2 pairing"]
     GEO --> EVAL["[ml]<br/>mask-aware metrics<br/>CSI · POD · FAR · IoU"]
-    GEO --> MCP["[mcp]<br/>MCP server for LLM agents"]
-    MCP --> REP["Situation reports<br/>(LLM narrative over computed facts)"]
+    GEO --> FACTS["facts<br/>typed answers for assistants"]
+    FACTS --> REP["Situation reports<br/>(LLM narrative over computed facts)"]
     ML --> FM["Fine-tune notebooks<br/>Prithvi · TerraMind · Clay"]
 ```
 
@@ -37,7 +37,7 @@ flowchart LR
 | 3 | `[geo]` extra: area stats, GeoParquet export | geo | high | M | 0.3 / 0.4 :white_check_mark: |
 | 4 | **Mask-aware evaluation metrics** for flood models | AI | very high | M | 0.4 :white_check_mark: |
 | 5 | **Tri-state label rasters** and ML chips | AI | very high | M | 0.4 :white_check_mark: |
-| 6 | **MCP server**: Rapid Mapping as tools for LLM agents | AI | high | S–M | 0.5 :white_check_mark: |
+| 6 | **Facts for assistants**: one typed call per question | AI | high | S–M | 0.5 :white_check_mark: (a tool server until 0.12) |
 | 7 | **Sentinel-1/2 pairing** via Copernicus Data Space STAC | AI | very high | L | 0.3 :white_check_mark: (search; download needs an account) |
 | 8 | Fine-tuning notebooks on EO foundation models | AI | medium | M | 0.6 |
 | 9 | LLM situation reports from computed facts | AI | medium | M | later |
@@ -141,18 +141,18 @@ so a model is never punished for "predicting water where nobody looked".
 This is what makes Rapid Mapping a better label source than an AOI-only
 dataset.
 
-### 3. MCP server: Rapid Mapping for LLM agents (0.5)
+### 3. Facts for assistants (0.5, a library module since 0.13)
 
 !!! success "Done"
-    `copernicus-ems mcp`, with the tools below (and `find_scenes`) and a
-    `situation_report` prompt. See [MCP server](mcp.md).
+    `copernicus_ems.facts`, with the functions below (and
+    `activation_scenes`), `ANSWER_RULES` and `situation_report_request`.
+    See [Facts for assistants](facts.md). The library serves no tools: a
+    tool server elsewhere calls these functions, one call per tool.
 
-Expose the library as a [Model Context Protocol](https://modelcontextprotocol.io/)
-server, so an agent (Claude, or any MCP client) can answer questions such
-as *"Which floods were mapped in Tuscany in 2024, and how large were they?"*
-from the real data.
+Give an assistant the answers to questions such as *"Which floods were
+mapped in Tuscany in 2024, and how large were they?"* from the real data.
 
-| Tool | Returns |
+| Function | Returns |
 |---|---|
 | `list_activations(country, since, until, categories)` | code, name, dates, category |
 | `activation_summary(code)` | per product: label, `observed_time`, flooded km², polygon count, bbox |
@@ -161,18 +161,17 @@ from the real data.
 
 Design notes:
 
-- Tools return **summaries and file paths**, never 6,000 raw polygons: an
-  agent needs facts, not geometry dumps in its context.
+- The functions return **summaries and file paths**, never 6,000 raw
+  polygons: an agent needs facts, not geometry dumps in its context.
 - It reuses the disk cache, so repeated questions cost nothing.
-- Shipped as `copernicus-ems[mcp]` (official `mcp` Python SDK) with a
-  `copernicus-ems mcp` command, usable from Claude Desktop / Claude Code
-  with one line of configuration.
+- Plain typed Python (`[geo]` extra): whoever builds the tool server wraps
+  each function in one line.
 
 ### 4. Sentinel-1/2 pairing
 
 !!! success "Done: finding the scenes"
     `find_scenes`, `passes`, `geo.coverage`, `copernicus-ems scenes` and
-    the MCP tool `find_scenes`. See [Open imagery](scenes.md). Downloading
+    `facts.activation_scenes`. See [Open imagery](scenes.md). Downloading
     and reading the rasters stay with the user (Data Space account,
     rasterio).
 
@@ -308,8 +307,8 @@ them.** Each piece, and how far to trust it:
   in code. Measured on 15 hand-written answers: 11 of 13 planted faults
   caught, 2 of 2 faithful answers kept. Not caught: two real figures swapped
   between places.
-- **The MCP server**: tools that return facts; its instructions tell the agent
-  that every figure must come from a tool result.
+- **Facts for assistants**: functions that return facts; `ANSWER_RULES` tells
+  the model that every figure must come from one of their results.
 
 ### Proposed next, not built: a claim check
 
@@ -357,7 +356,7 @@ damage that only an activation has; nobody has asked.
   fixture, the Sentinel catalogue. A failure opens an issue labelled
   `live-api`.
 - **Watch mode**: poll active activations, emit an event (webhook, file,
-  MCP notification) when a new monitoring product appears.
+  notification) when a new monitoring product appears.
 - **Property-based tests** (Hypothesis) for the parsers.
 - **Documentation**: this site, built from `docs/` and the docstrings on
   every push to `main`.

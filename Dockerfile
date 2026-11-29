@@ -1,5 +1,4 @@
-# copernicus-ems with every extra: the library, the command line, the MCP server
-# and the API the demo asks (demo/api.py). The page of the demo is another
+# copernicus-ems with every extra: the library, the command line and the API the demo asks (demo/api.py). The page of the demo is another
 # image, built from demo/web.
 #
 #   docker compose up            the demo, on http://localhost:3009
@@ -32,7 +31,7 @@ COPY src src
 RUN uv sync --locked --no-dev --all-extras --group demo --no-editable
 
 # Fail the build, not the first run, if a system library is missing.
-RUN python -c "import rasterio, shapely, pyproj, mcp, starlette, uvicorn, copernicus_ems"
+RUN python -c "import rasterio, shapely, pyproj, starlette, uvicorn, copernicus_ems"
 
 COPY demo demo
 COPY scripts scripts

@@ -107,18 +107,11 @@ Generated from the docstrings of the package.
     options:
       show_root_heading: false
 
-## MCP server (`[mcp]` extra)
+## Facts for assistants (`[geo]` extra)
 
-::: copernicus_ems.mcp_server
+::: copernicus_ems.facts
     options:
       show_root_heading: false
-      members:
-        - build_server
-        - list_activations
-        - activation_summary
-        - compare_products
-        - export_observed_events
-        - ATTRIBUTION
 
 ## Errors
 

@@ -61,7 +61,7 @@ already carries it, and the report shows `gap_hours`.
 - No change to any EMS polygon or label raster.
 - No water estimate outside the mask, nor on dates without a map.
 - No new fetching: pairs come from `pairs` / `quality --fetch`.
-- No demo UI and no MCP tool in this part (part 5 presents it).
+- No demo UI and no agent tool in this part (part 5 presents it).
 - No Limen changes here (Limen may ingest `candidate` as "possible water").
 
 ## Anti-goals

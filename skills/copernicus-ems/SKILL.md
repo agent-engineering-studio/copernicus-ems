@@ -21,7 +21,6 @@ pip install copernicus-ems                 # the client: one dependency, httpx
 pip install "copernicus-ems[geo]"          # + km², observed dry area, summaries
 pip install "copernicus-ems[ml]"           # + label rasters, CSI/POD/FAR inside the mask
 pip install "copernicus-ems[cdse]"         # + Sentinel-1 backscatter on the label grid (CDSE account)
-pip install "copernicus-ems[mcp]"          # + the MCP server:  copernicus-ems mcp
 pip install "copernicus-ems[ai]"           # + describe: a checked description from the official text
 ```
 
@@ -142,15 +141,27 @@ copernicus-ems radar EMSR664                   # where maps and radar agree (ml 
 copernicus-ems describe EMSR664                # a checked description from the official text (ai extra)
 ```
 
-As tools for an agent (MCP): `copernicus-ems mcp` (stdio), or in Docker
-`make up` → `http://127.0.0.1:8769/mcp`. Tools: `list_activations`,
-`activation_summary`, `compare_products`, `export_observed_events`,
-`find_scenes`.
+Facts for an assistant (`geo` extra), each one call, JSON as it is, never raw
+geometry: `copernicus_ems.facts`.
 
-```bash
-claude mcp add copernicus-ems -- uvx --from 'copernicus-ems[mcp]' copernicus-ems mcp
-claude mcp add --transport http copernicus-ems http://127.0.0.1:8769/mcp
+```python
+from copernicus_ems import RapidMapping
+from copernicus_ems.facts import (
+    ANSWER_RULES,  # the rules for whoever words answers from the data
+    activation_summary,  # per product and AOI: event km², observed km², observed_time
+    activation_scenes,  # open Sentinel-1/2 passes over each product's AOI
+    compare_products,  # one AOI in time order, change within one product type
+    export_observed_events,  # GeoJSON / GeoParquet files, returns their paths
+    list_activations,  # newest first, by country, category, dates
+    water_over_a_place,  # water and observed area inside one polygon of yours
+)
+
+async with RapidMapping() as ems:
+    summary = await activation_summary(ems, "EMSR664")
+    timeline = await compare_products(ems, "EMSR664", 1)
 ```
+
+Bad arguments raise `ValueError`; `failure_message(exc)` gives the line to show.
 
 ## When reporting results
 

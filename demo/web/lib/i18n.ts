@@ -79,21 +79,6 @@ const it = {
   howLink: "Apri la pagina per chi sviluppa →",
   docs: "Documentazione",
   code: "Codice su GitHub",
-  agentsTitle: "Per gli agenti AI",
-  mcpOn: "server MCP acceso",
-  mcpOff: "server MCP spento",
-  agentsText:
-    "Gli stessi dati, come strumenti per un agente (Claude o un altro client MCP): risponde con le mappe pubblicate, non a memoria.",
-  tools: {
-    list_activations: "le emergenze di un paese, di un tipo, in un periodo",
-    activation_summary: "cosa ha visto un'attivazione: km² d'acqua e area guardata, per prodotto",
-    compare_products: "come è cambiata l'acqua in un'area, prodotto dopo prodotto",
-    export_observed_events: "salva gli strati in GeoJSON o GeoParquet",
-    find_scenes: "le immagini Sentinel-1 e -2 su un'area, nei giorni dell'evento",
-  } as Record<string, string>,
-  connectHttp: "Collega Claude Code a questo server",
-  startMcp: "Accendi il server MCP",
-  connectStdio: "Oppure senza Docker, sul tuo computer",
   radar: {
     title: "Radar",
     agrees: "il radar conferma",
@@ -131,7 +116,7 @@ const it = {
     title: "Per chi sviluppa",
     toMap: "← mappa",
     intro:
-      "Le stesse attivazioni della mappa, con i numeri dietro ogni parola: i km² di ogni prodotto, il controllo radar con i suoi punteggi, i file che lo contengono, il Python e i comandi che li producono, gli strumenti MCP.",
+      "Le stesse attivazioni della mappa, con i numeri dietro ogni parola: i km² di ogni prodotto, il controllo radar con i suoi punteggi, i file che lo contengono, il Python e i comandi che li producono.",
     pick: "Scegli un'emergenza. «radar ✓» segna quelle con risultati del controllo radar su disco.",
     mark: "radar ✓",
     markLabel: "ha risultati del controllo radar",
@@ -241,7 +226,6 @@ const it = {
     legend: (name: string) => `Confine di ${name}`,
     legendNoName: "Confine del territorio",
   },
-  agentsTry: "Prova a chiedere: «Quali alluvioni sono state mappate in Italia nel 2023, e quanta acqua ha visto EMSR664 in Emilia-Romagna?»",
 };
 
 export type Text = typeof it;
@@ -318,21 +302,6 @@ const en: Text = {
   howLink: "Open the page for developers →",
   docs: "Documentation",
   code: "Code on GitHub",
-  agentsTitle: "For AI agents",
-  mcpOn: "MCP server on",
-  mcpOff: "MCP server off",
-  agentsText:
-    "The same data, as tools for an agent (Claude or any MCP client): it answers from the published maps, not from memory.",
-  tools: {
-    list_activations: "the emergencies of a country, of a kind, in a period",
-    activation_summary: "what an activation saw: km² of water and area looked at, per product",
-    compare_products: "how the water in an area changed, product after product",
-    export_observed_events: "saves the layers as GeoJSON or GeoParquet",
-    find_scenes: "the Sentinel-1 and -2 images of an area, in the days of the event",
-  },
-  connectHttp: "Connect Claude Code to this server",
-  startMcp: "Start the MCP server",
-  connectStdio: "Or without Docker, on your computer",
   radar: {
     title: "Radar",
     agrees: "the radar agrees",
@@ -370,7 +339,7 @@ const en: Text = {
     title: "For developers",
     toMap: "← map",
     intro:
-      "The same activations as the map, with the numbers behind every word: the km² of each product, the radar check with its scores, the files that hold it, the Python and the commands that make them, the MCP tools.",
+      "The same activations as the map, with the numbers behind every word: the km² of each product, the radar check with its scores, the files that hold it, the Python and the commands that make them.",
     pick: "Pick an emergency. “radar ✓” marks those with radar check results on disk.",
     mark: "radar ✓",
     markLabel: "has radar check results",
@@ -478,7 +447,6 @@ const en: Text = {
     legend: (name) => `Boundary of ${name}`,
     legendNoName: "Boundary of the area",
   },
-  agentsTry: "Try asking: “Which floods were mapped in Italy in 2023, and how much water did EMSR664 see in Emilia-Romagna?”",
 };
 
 export const TEXT: Record<Lang, Text> = { it, en };
