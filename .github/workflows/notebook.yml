@@ -48,7 +48,7 @@ jobs:
         with:
           enable-cache: true
       - name: Data directory (Sentinel-1 images already paid for)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ems-data
           key: ems-data-${{ github.run_id }}
