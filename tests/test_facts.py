@@ -308,3 +308,10 @@ def test_water_over_a_place() -> None:
     point = {"type": "Point", "coordinates": [11.9, 44.3]}
     assert "no area" in failure(water_over_a_place, "EMSR762", point)
     assert failure(water_over_a_place, "nonsense", place)
+
+
+def test_the_names_of_013_are_still_exported() -> None:
+    import copernicus_ems.events as events
+    import copernicus_ems.facts as facts
+
+    assert facts.Hazard is events.Hazard and facts.HAZARDS is events.HAZARD_FILTERS
