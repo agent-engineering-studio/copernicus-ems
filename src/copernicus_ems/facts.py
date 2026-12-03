@@ -33,7 +33,8 @@ import httpx
 from copernicus_ems.catalogue import COVERAGE_START, Activation, select_activations
 from copernicus_ems.client import ProductEvents, RapidMapping
 from copernicus_ems.errors import EmsError
-from copernicus_ems.events import HAZARD_FILTERS, Hazard, hazard_filter
+from copernicus_ems.events import HAZARD_FILTERS, hazard_filter
+from copernicus_ems.events import Hazard as Hazard  # re-exported: facts.Hazard since 0.13
 from copernicus_ems.export import mask_features, tagged_features, write_features
 from copernicus_ems.geo import ProductSummary, area_km2, coverage, summarize
 from copernicus_ems.places import CAVEAT, PlaceStatus, place_geometry, place_water
