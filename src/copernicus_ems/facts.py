@@ -30,17 +30,15 @@ from typing import Any, Literal, TypedDict
 
 import httpx
 
-from copernicus_ems.catalogue import Activation
+from copernicus_ems.catalogue import COVERAGE_START, Activation, select_activations
 from copernicus_ems.client import ProductEvents, RapidMapping
 from copernicus_ems.errors import EmsError
-from copernicus_ems.events import FLOOD_EVENT_TYPE, FLOOD_NOTATIONS, MASS_MOVEMENT_EVENT_TYPE
+from copernicus_ems.events import HAZARD_FILTERS, Hazard, hazard_filter
 from copernicus_ems.export import mask_features, tagged_features, write_features
 from copernicus_ems.geo import ProductSummary, area_km2, coverage, summarize
-from copernicus_ems.places import CAVEAT, place_geometry, place_water
+from copernicus_ems.places import CAVEAT, PlaceStatus, place_geometry, place_water
 from copernicus_ems.scenes import SENTINEL_1_GRD, SENTINEL_2_L2A, passes
 
-#: Which observed events an answer is about: ``flood`` (the default), ``landslide`` or ``all``.
-Hazard = Literal["flood", "landslide", "all"]
 #: The open satellites :func:`activation_scenes` searches.
 Sensor = Literal["sentinel-1", "sentinel-2"]
 
@@ -51,7 +49,9 @@ ATTRIBUTION = (
 
 ANSWER_RULES = f"""\
 Copernicus EMS Rapid Mapping: satellite maps of disasters (floods, fires,
-landslides, earthquakes) published within hours, from 2023 on.
+landslides, earthquakes) published within hours. The catalogue begins on
+coverage_start ({COVERAGE_START.isoformat()}): before it, no activation means
+"not in this catalogue", never "nothing happened".
 
 How to read the data:
 - An activation (code EMSR123) has areas of interest (AOI). Each AOI has
@@ -79,6 +79,12 @@ How to read the data:
   hazard level.
 - Many floods are filed under category "Storm": filter by country and dates,
   then look at the observed events.
+- status is one of three: affected (the event is mapped in the place),
+  observed_not_affected (a product looked and mapped nothing there),
+  not_observed (nobody looked: unknown). Never turn not_observed into "no".
+- hazard is flood, landslide, fire or all: the same masks, other polygons.
+- skipped lists activations the list gives without a usable event time:
+  they exist but cannot be placed in time; say so if they may matter.
 
 Every figure in an answer must come from the result of one of these
 functions. End any report with: {ATTRIBUTION}"""
@@ -91,6 +97,9 @@ outside the AOIs is unknown, not dry; products of one AOI are not added up; a
 grading map after a delineation is not the flood receding. The function names
 it cites are those of :mod:`copernicus_ems.facts`.
 """
+
+#: Where the catalogue begins, as every result gives it (``coverage_start``).
+COVERAGE = COVERAGE_START.isoformat()
 
 #: What :func:`water_over_a_place` says of a place no product looked at.
 NOT_COVERED = (
@@ -106,12 +115,9 @@ SCENES_NOTE = (
     "Sentinel-2 cloud_cover is for the whole tile, not the AOI."
 )
 
-#: The event types and notations of each :data:`Hazard` (``None``: no filter).
-HAZARDS: dict[str, tuple[tuple[str, ...] | None, tuple[str, ...] | None]] = {
-    "flood": ((FLOOD_EVENT_TYPE,), FLOOD_NOTATIONS),
-    "landslide": ((MASS_MOVEMENT_EVENT_TYPE,), None),
-    "all": (None, None),
-}
+#: The event types and notations of each :data:`Hazard` (``None``: no filter):
+#: :data:`copernicus_ems.events.HAZARD_FILTERS`.
+HAZARDS = HAZARD_FILTERS
 
 _SENSORS = {"sentinel-1": SENTINEL_1_GRD, "sentinel-2": SENTINEL_2_L2A}
 
@@ -125,10 +131,19 @@ class ActivationRow(TypedDict):
     closed: bool
 
 
+class SkippedRow(TypedDict):
+    code: str
+    name: str
+    reason: str
+
+
 class ActivationList(TypedDict):
     total: int
     returned: int
     activations: list[ActivationRow]
+    #: The rows of the list with no usable event time, with why (not filtered).
+    skipped: list[SkippedRow]
+    coverage_start: str
 
 
 class ProductRow(TypedDict):
@@ -164,6 +179,7 @@ class ActivationSummary(TypedDict):
     products: list[ProductRow]
     aois: list[AoiRow]
     attribution: str
+    coverage_start: str
 
 
 class PlaceWaterRow(TypedDict):
@@ -181,8 +197,11 @@ class PlaceWaterRow(TypedDict):
     products: list[str]
     wet_products: list[str]
     later_products: list[str]
+    #: ``affected``, ``observed_not_affected`` or ``not_observed`` (:data:`PlaceStatus`).
+    status: PlaceStatus
     note: str
     attribution: str
+    coverage_start: str
 
 
 class ProductChange(TypedDict):
@@ -200,6 +219,7 @@ class AoiTimeline(TypedDict):
     hazard: str
     timeline: list[ProductChange]
     attribution: str
+    coverage_start: str
 
 
 class Export(TypedDict):
@@ -210,6 +230,7 @@ class Export(TypedDict):
     events_path: str
     masks_path: str | None
     attribution: str
+    coverage_start: str
 
 
 class SourceImage(TypedDict):
@@ -244,6 +265,7 @@ class SceneSearch(TypedDict):
     window_days: float
     products: list[ProductScenes]
     note: str
+    coverage_start: str
 
 
 def activation_code(code: str) -> str:
@@ -275,9 +297,7 @@ async def hazard_events(ems: RapidMapping, code: str, hazard: str) -> list[Produ
 
     Raises :class:`ValueError` for a hazard not in :data:`HAZARDS`.
     """
-    if hazard not in HAZARDS:
-        raise ValueError(f"hazard must be one of {', '.join(HAZARDS)}")
-    types, notations = HAZARDS[hazard]
+    types, notations = hazard_filter(hazard)
     return await ems.observed_events(code, event_types=types, notations=notations)
 
 
@@ -314,15 +334,22 @@ async def list_activations(
     (floods are often filed as Storm). ``since`` / ``until``: ``YYYY-MM-DD`` on
     the event time, both included. ``total`` is always the full count.
     """
-    found = await ems.activations(
-        country=country,
-        categories=categories,
-        since=parse_day(since, "since"),
-        until=parse_day(until, "until"),
+    first, last = parse_day(since, "since"), parse_day(until, "until")
+    catalogue = await ems.catalogue()
+    found = select_activations(
+        catalogue.activations, country=country, categories=categories, since=first, until=last
     )
     newest = list(reversed(found))
     rows = [activation_row(a) for a in newest[: max(limit, 0)]]
-    return {"total": len(found), "returned": len(rows), "activations": rows}
+    return {
+        "total": len(found),
+        "returned": len(rows),
+        "activations": rows,
+        "skipped": [
+            {"code": s.code, "name": s.name, "reason": s.reason} for s in catalogue.skipped
+        ],
+        "coverage_start": catalogue.coverage_start.isoformat(),
+    }
 
 
 async def activation_summary(
@@ -349,6 +376,7 @@ async def activation_summary(
         "products": rows,
         "aois": aoi_rows(rows),
         "attribution": ATTRIBUTION,
+        "coverage_start": COVERAGE,
     }
 
 
@@ -361,8 +389,8 @@ async def water_over_a_place(
     (the caller's boundary: no place is known by name). Gives ``water_km2``
     inside the place, ``observed_km2`` (the part of it inside an observation
     mask) and the products used, as :func:`copernicus_ems.places.place_water`.
-    ``covered`` false: no product looked at the place, so nothing is known of
-    it; never report that as "no water". Monitoring products
+    ``covered`` false (``status`` ``not_observed``): no product looked at the
+    place, so nothing is known of it; never report that as "no water". Monitoring products
     (``later_products``) are later views and are not added to the water.
     """
     code = activation_code(code)
@@ -388,8 +416,10 @@ async def water_over_a_place(
             "products": [],
             "wet_products": [],
             "later_products": [],
+            "status": "not_observed",
             "note": NOT_COVERED,
             "attribution": ATTRIBUTION,
+            "coverage_start": COVERAGE,
         }
     share = found.water_share
     return {
@@ -407,8 +437,10 @@ async def water_over_a_place(
         "products": list(found.products),
         "wet_products": list(found.wet_products),
         "later_products": list(found.later_products),
+        "status": found.status,
         "note": CAVEAT,
         "attribution": ATTRIBUTION,
+        "coverage_start": COVERAGE,
     }
 
 
@@ -455,6 +487,7 @@ async def compare_products(
         "hazard": hazard,
         "timeline": timeline,
         "attribution": ATTRIBUTION,
+        "coverage_start": COVERAGE,
     }
 
 
@@ -497,6 +530,7 @@ async def export_observed_events(
         "events_path": str(events_path.resolve()),
         "masks_path": str(masks_path.resolve()) if masks_path else None,
         "attribution": ATTRIBUTION,
+        "coverage_start": COVERAGE,
     }
 
 
@@ -585,7 +619,13 @@ async def activation_scenes(
         )
     if aoi_number is not None and not out:
         raise ValueError(f"{code} has no product in AOI {aoi_number}")
-    return {"code": code, "window_days": days, "products": out, "note": SCENES_NOTE}
+    return {
+        "code": code,
+        "window_days": days,
+        "products": out,
+        "note": SCENES_NOTE,
+        "coverage_start": COVERAGE,
+    }
 
 
 def situation_report_request(code: str) -> str:

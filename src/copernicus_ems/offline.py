@@ -23,8 +23,9 @@ whole. A file that fails is recorded in the report and the rest goes on (run
 it again to resume); a disk that cannot be written raises.
 
 ``client`` is used for every request and left open. ``retries`` is how many
-times a network error or a 429/502/503/504 is retried; ``retries=0`` leaves
-the retrying to the caller.
+times a network error or a 429/500/502/503/504 is retried
+(:func:`~copernicus_ems.client.retry_policy`, a ``Retry-After`` honoured);
+``retries=0`` leaves the retrying to the caller.
 """
 
 from __future__ import annotations
@@ -38,9 +39,11 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from limen_common.http import send
 
 from copernicus_ems.catalogue import (
     Activation,
+    Catalogue,
     Product,
     activations_url,
     detail_url,
@@ -48,7 +51,7 @@ from copernicus_ems.catalogue import (
     parse_detail,
     select_activations,
 )
-from copernicus_ems.client import _RETRY_STATUS, default_directory, layer_path
+from copernicus_ems.client import default_directory, layer_path, retry_policy
 from copernicus_ems.errors import EmsError
 from copernicus_ems.events import OBSERVED_EVENT, parse_layer
 
@@ -107,6 +110,15 @@ def read_activations(
     return select_activations(
         page.activations, country=country, categories=categories, since=since, until=until
     )
+
+
+def read_catalogue(directory: Path | None = None) -> Catalogue:
+    """The whole activation list :func:`init` saved, with the rows left out and why.
+
+    Raises ``FileNotFoundError`` if :func:`init` has not run.
+    """
+    page = parse_activations(activations_path(directory).read_bytes())
+    return Catalogue(activations=page.activations, skipped=page.skipped)
 
 
 def read_products(code: str, directory: Path | None = None) -> list[Product]:
@@ -184,8 +196,7 @@ class _Fetcher:
         self._client = client
         self._folder = folder
         self._report = report
-        self._retries = retries
-        self._backoff_s = backoff_s
+        self._policy = retry_policy(retries, backoff_s)
 
     async def activations(self) -> list[Activation] | None:
         """Every page of the list, saved as one; the copy on disk if the service fails."""
@@ -235,19 +246,9 @@ class _Fetcher:
         self._write(path, body)
 
     async def _get(self, url: str) -> bytes:
-        for attempt in range(self._retries + 1):
-            last = attempt == self._retries
-            try:
-                response = await self._client.get(url, follow_redirects=True)
-            except httpx.TransportError:
-                if last:
-                    raise
-            else:
-                if response.status_code not in _RETRY_STATUS or last:
-                    response.raise_for_status()
-                    return response.content
-            await asyncio.sleep(self._backoff_s * 2**attempt)
-        raise AssertionError("unreachable")  # pragma: no cover
+        response = await send(self._client, "GET", url, policy=self._policy, follow_redirects=True)
+        response.raise_for_status()
+        return response.content
 
     def _saved[T](self, path: Path, parse: Callable[[bytes], T]) -> T | None:
         """What ``parse`` makes of the file on disk; ``None`` if missing or invalid."""

@@ -31,7 +31,12 @@ data means and what it does not.
 | `export_observed_events(ems, code, hazard, with_masks, file_format, directory)` | writes GeoJSON or GeoParquet files (events, observation masks) and returns their **paths** |
 | `activation_scenes(ems, code, aoi_number, days, sensors, max_cloud_cover, min_coverage, per_product)` | per product: the images it was made from, and the open Sentinel-1/2 passes over its AOI with time gap, AOI coverage, cloud cover, download URLs ([details](scenes.md)) |
 
-`hazard` is `flood` (default), `landslide` or `all`. All functions only read
+`hazard` is `flood` (default), `landslide`, `fire` or `all`. Every result
+carries `coverage_start`, the day the catalogue begins: before it, no
+activation means "not in this catalogue". `list_activations` also gives
+`skipped`, the rows of the list with no usable event time, with the reason,
+and `water_over_a_place` a `status`: `affected`, `observed_not_affected` or
+`not_observed`. All functions only read
 from Rapid Mapping; only `export_observed_events` writes, in
 `<data directory>/exports/` unless `directory` says otherwise.
 

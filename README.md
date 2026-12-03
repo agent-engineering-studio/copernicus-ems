@@ -246,11 +246,13 @@ the cache. If you don't pass one (`RapidMapping(directory=...)`,
 `directory=` on the functions, `--dir` on the command line), it is, in
 this order:
 
-1. `$DATA_ROOT/copernicus-ems`: `DATA_ROOT` is the data root shared by the
+1. `$COPERNICUS_EMS_DATA_DIR`: this library alone, somewhere else;
+2. `$DATA_ROOT/copernicus-ems`: `DATA_ROOT` is the data root shared by the
    agent-engineering-studio libraries and Limen, each in a folder of its own;
-2. otherwise `~/.cache/copernicus-ems` (or `$XDG_CACHE_HOME/copernicus-ems`).
+3. otherwise `~/.cache/copernicus-ems` (or `$XDG_CACHE_HOME/copernicus-ems`).
 
-`COPERNICUS_EMS_DATA_DIR`, if set, still wins over both, for compatibility;
+1 and 2 are the rule of every Limen library
+([limen-common](https://github.com/agent-engineering-studio/limen-common));
 new setups use `DATA_ROOT` (see `.env.example`).
 
 ```text
@@ -453,12 +455,17 @@ products = await fetch_products(client, "EMSR762")
 depth = await fetch_layer(client, products[0], "floodDepthA")  # None if absent
 ```
 
-### Other hazards: landslides, everything
+### Other hazards: landslides, burnt areas, everything
 
 ```python
-landslides = await ems.observed_events("EMSR762", event_types=["6-Mass Movement"], notations=None)
-everything = await ems.observed_events("EMSR762", event_types=None, notations=None)
+from copernicus_ems import hazard_filter
+
+types, notations = hazard_filter("landslide")  # "flood", "landslide", "fire" or "all"
+landslides = await ems.observed_events("EMSR762", event_types=types, notations=notations)
 ```
+
+The truth set takes the same `hazard` (`fetch_activation_truth(..., hazard="fire")`),
+with the same observation masks.
 
 ### The observation mask as a geometry
 
@@ -639,7 +646,7 @@ but the parts that matter are undocumented, and each one fails **quietly**:
 | `init(directory=None, *, country=, categories=, kinds=, client=None, retries=3)` | Download the list, details and layers once, for offline use; returns an `InitReport`. |
 | `read_activations(...)` · `read_products(code)` | The list and the details `init` saved, without the network. |
 | `default_directory()` | Where everything goes when no directory is given: `$DATA_ROOT/copernicus-ems`. |
-| `ENV_DATA_ROOT` · `ENV_DATA_DIR` | `"DATA_ROOT"`; `"COPERNICUS_EMS_DATA_DIR"` (compatibility). |
+| `ENV_DATA_ROOT` · `ENV_DATA_DIR` | `"DATA_ROOT"`; `"COPERNICUS_EMS_DATA_DIR"` (this library alone). |
 | `fetch_activations` · `fetch_products` · `fetch_layer` · `fetch_observed_events` | The same, as functions over your client. |
 | `RetryTransport` | The retrying `httpx` transport `RapidMapping` uses. |
 | `EmsError` | The service answered with something that is not what was asked. |
@@ -705,7 +712,6 @@ above 90%, and contributions are accepted under Apache-2.0.
 
 | Idea | Why it matters | Good for |
 |---|---|---|
-| 🔥 **Presets for other hazards** (burnt areas, landslides) | Same API, other events | intermediate |
 | 📊 **Area statistics and GeoParquet export** (`[geo]` extra) | Numbers and files for GIS and ML | intermediate |
 | 🧪 **Fine-tuning notebook** on an EO foundation model | `pairs` → a flood model, scored with `evaluate` | advanced |
 | 📈 **Statistical API water time series** (CDSE) | Water between EMS maps, for Limen | intermediate |

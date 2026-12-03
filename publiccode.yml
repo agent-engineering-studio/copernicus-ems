@@ -4,8 +4,8 @@ publiccodeYmlVersion: "0"
 name: copernicus-ems
 url: "https://github.com/agent-engineering-studio/copernicus-ems.git"
 landingURL: "https://agentengineering.it/copernicus-ems/"
-releaseDate: "2026-11-29"
-softwareVersion: "0.13.0"
+releaseDate: "2026-12-03"
+softwareVersion: "0.14.0"
 platforms: [linux, mac, windows]
 categories: [geographic-information-systems, data-analytics, data-collection]
 developmentStatus: beta

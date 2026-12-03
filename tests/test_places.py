@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,9 @@ from copernicus_ems import EmsError, read_products
 from copernicus_ems.geo import area_km2
 from copernicus_ems.places import (
     CAVEAT,
+    place_answer,
     place_geometry,
+    place_status,
     place_water,
     saved_events,
     saved_verdicts,
@@ -155,3 +158,51 @@ def test_a_product_without_extent_does_not_count(saved: Path) -> None:
 def test_a_place_without_area_is_an_error(place: dict[str, Any]) -> None:
     with pytest.raises(EmsError):
         place_geometry(place)
+
+
+def test_three_answers_for_a_place_and_a_time(saved: Path) -> None:
+    wet = place_answer(around_the_water(saved), saved)
+    assert wet.status == "affected" and wet.hazard == "flood"
+    assert [a.activation_code for a in wet.activations] == ["EMSR762"]
+    assert wet.activations[0].status == "affected"
+    dry = place_answer(aoi(saved, 2).representative_point().buffer(0.005), saved)
+    assert dry.status == "observed_not_affected"
+    assert "no flood" in dry.reason
+    nobody = place_answer(box(0.0, 0.0, 0.1, 0.1), saved)
+    assert nobody.status == "not_observed" and nobody.activations == ()
+    assert "not 'not affected'" in nobody.reason
+    as_json = json.loads(json.dumps(wet.as_dict()))
+    assert as_json["status"] == "affected" and as_json["activations"][0]["status"] == "affected"
+    assert as_json["coverage_start"] == wet.coverage_start.isoformat()
+
+
+def test_a_window_without_the_activation_is_not_observed(saved: Path) -> None:
+    place = around_the_water(saved)
+    [found] = water_over_place(place, saved)
+    day = found.event_time.date()
+    assert place_answer(place, saved, since=day, until=day).status == "affected"
+    later = place_answer(place, saved, since=day + timedelta(days=1))
+    assert later.status == "not_observed"
+    before = place_answer(place, saved, until=date(2020, 1, 1))
+    assert before.status == "not_observed"
+    assert "before the catalogue begins" in before.reason
+
+
+def test_another_hazard_over_the_same_place(saved: Path) -> None:
+    # EMSR762 mapped floods only: where it looked, no landslide and no burnt land.
+    for hazard in ("landslide", "fire"):
+        answer = place_answer(around_the_water(saved), saved, hazard=hazard)
+        assert answer.status == "observed_not_affected" and answer.hazard == hazard
+        assert answer.activations[0].water_km2 == 0.0
+        assert answer.activations[0].hazard == hazard
+    with pytest.raises(ValueError, match="hazard"):
+        place_answer(around_the_water(saved), saved, hazard="drought")  # type: ignore[arg-type]
+
+
+def test_rows_without_an_event_time_come_with_the_answer(saved: Path) -> None:
+    listed = json.loads((saved / "activations.json").read_text())
+    listed["results"].append({"code": "EMSR999", "name": "Somewhere", "eventTime": None})
+    (saved / "activations.json").write_text(json.dumps(listed))
+    answer = place_answer(around_the_water(saved), saved)
+    assert [(s.code, s.reason) for s in answer.skipped] == [("EMSR999", "no eventTime")]
+    assert place_status([]) == "not_observed"

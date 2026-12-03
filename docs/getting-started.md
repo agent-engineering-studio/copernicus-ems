@@ -91,7 +91,7 @@ this order:
    agent-engineering-studio libraries and Limen, each in a folder of its own;
 2. otherwise `~/.cache/copernicus-ems` (or `$XDG_CACHE_HOME/copernicus-ems`).
 
-`COPERNICUS_EMS_DATA_DIR`, if set, still wins over both, for compatibility;
+`COPERNICUS_EMS_DATA_DIR`, if set, still wins over both (it moves this library alone);
 new setups use `DATA_ROOT` (see `.env.example`).
 
 ```text

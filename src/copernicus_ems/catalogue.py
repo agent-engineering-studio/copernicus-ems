@@ -16,6 +16,12 @@ the product package, which is a ~100 MB zip of zips holding the ortho
 imagery, and which for some activations answers 403 (EMSR664) while its
 GeoJSON layers are open.
 
+What the list leaves out is said, not dropped: a row with no usable
+``eventTime`` is a :class:`SkippedActivation` with its reason, and
+:data:`COVERAGE_START` (or :attr:`Catalogue.coverage_start`) is where the
+list begins. Before it, "no activation" means "not in this catalogue", not
+"nothing happened".
+
 Two things the API does not say:
 
 * the **category** describes the cause, not the effect: many Italian floods
@@ -41,6 +47,11 @@ DETAIL_URL = f"{API_URL}/public-activations/"
 #: The public API lists activations from this year on; earlier ones are on the
 #: historical site, with no documented API. Say it wherever coverage is reported.
 CATALOGUE_FROM_YEAR = 2023
+#: The day the first activation the public API lists was activated (EMSR656, 24 March
+#: 2023). Events can be older (an activation may map an old event again): the
+#: catalogue starts with the activations, not with the events. Checked weekly
+#: against the live list.
+COVERAGE_START = date(2023, 3, 24)
 
 
 def attribution(year: int) -> str:
@@ -70,10 +81,40 @@ class Activation:
 
 
 @dataclass(frozen=True, slots=True)
+class SkippedActivation:
+    """A row of the list that is not an :class:`Activation`, and why."""
+
+    code: str
+    name: str
+    #: ``"no eventTime"``, or ``"eventTime not readable: '...'"``.
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class ActivationsPage:
     activations: list[Activation]
     next_url: str | None
     count: int
+    #: The rows left out of ``activations`` on this page, with the reason.
+    skipped: list[SkippedActivation] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class Catalogue:
+    """Every activation of the list, what was left out of it, and where it begins."""
+
+    activations: list[Activation]
+    skipped: list[SkippedActivation] = field(default_factory=list)
+
+    @property
+    def coverage_start(self) -> date:
+        """The day the earliest listed activation was activated, else :data:`COVERAGE_START`.
+
+        Of the whole list: a list filtered by country or category starts later
+        only because of the filter.
+        """
+        days = [a.activation_time.date() for a in self.activations if a.activation_time]
+        return min(days, default=COVERAGE_START)
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,14 +232,28 @@ def detail_url(code: str) -> str:
 
 
 def parse_activations(body: bytes | str) -> ActivationsPage:
-    """One page of the activation list. Rows without a usable event time are skipped."""
+    """One page of the activation list.
+
+    A row without a usable event time is not an activation (nothing can place
+    it in time): it is in ``skipped``, with the reason.
+    """
     data = _json(body)
     if not isinstance(data, dict) or "results" not in data:
         raise EmsError(f"unexpected activation list: {str(body)[:200]!r}")
     out: list[Activation] = []
+    skipped: list[SkippedActivation] = []
     for row in data["results"] or []:
-        when = parse_time(row.get("eventTime"))
+        raw = row.get("eventTime")
+        when = parse_time(raw)
         if when is None:
+            code = str(row.get("code") or "")
+            skipped.append(
+                SkippedActivation(
+                    code=code,
+                    name=str(row.get("name") or code).strip(),
+                    reason="no eventTime" if not raw else f"eventTime not readable: {raw!r}",
+                )
+            )
             continue
         out.append(
             Activation(
@@ -213,7 +268,10 @@ def parse_activations(body: bytes | str) -> ActivationsPage:
             )
         )
     return ActivationsPage(
-        activations=out, next_url=data.get("next") or None, count=int(data.get("count") or 0)
+        activations=out,
+        next_url=data.get("next") or None,
+        count=int(data.get("count") or 0),
+        skipped=skipped,
     )
 
 

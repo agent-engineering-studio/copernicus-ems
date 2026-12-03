@@ -36,7 +36,10 @@ updates (`DEL_MONIT01`, …), grading (`GRA`), first estimate (`FEP`). The
 layer that says where the event actually was is `observedEventA`. The AOI
 extent is the **observation mask**: inside it, no event means it was
 observed and not there; outside it, nobody looked. The public API lists
-activations from 2023 on.
+activations from 24 March 2023 on (`COVERAGE_START`): before it, no activation
+means "not in this catalogue". `hazard_filter("flood" | "landslide" | "fire" |
+"all")` gives the event types of each hazard; `places.place_answer` says
+`affected`, `observed_not_affected` or `not_observed` for a place and a time.
 
 ## Recipes
 
