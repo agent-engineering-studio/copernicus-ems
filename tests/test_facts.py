@@ -81,6 +81,9 @@ def test_list_activations_newest_first() -> None:
     out = call(list_activations, categories=["flood"], since="2026-10-02")
     assert [a["code"] for a in out["activations"]] == ["EMSR935"]
     assert out["activations"][0]["countries"] == ["Spain"]
+    # Where the catalogue begins: the earliest activation of the whole list (EMSR933,
+    # activated on 4 October), not of the filtered one (EMSR935, on 19 October).
+    assert out["skipped"] == [] and out["coverage_start"] == "2026-10-04"
 
 
 def test_a_bad_date_is_a_value_error() -> None:
@@ -109,7 +112,9 @@ def test_other_hazards() -> None:
     assert out["products"] == [] and out["aois"] == []
     out = call(activation_summary, "EMSR762", hazard="all")
     assert out["products"][0]["features"] == 43
-    assert "hazard" in failure(activation_summary, "EMSR762", hazard="fire")
+    out = call(activation_summary, "EMSR762", hazard="fire")
+    assert out["products"] == [] and out["hazard"] == "fire"  # a flood: no burnt area
+    assert "hazard" in failure(activation_summary, "EMSR762", hazard="drought")
 
 
 def test_compare_products_of_an_aoi() -> None:
@@ -284,6 +289,8 @@ def test_water_over_a_place() -> None:
 
     row = call(water_over_a_place, "emsr762", place)
     assert row["covered"] is True and row["activation_code"] == "EMSR762"
+    assert row["status"] in {"affected", "observed_not_affected"}
+    assert row["coverage_start"] == "2023-03-24"
     assert 0 < row["water_km2"] < row["observed_km2"] <= row["place_km2"] + 1e-3
     assert row["wet_products"] == ["EMSR762-aoi01-DEL0"]
     assert row["water_share_of_observed"] == pytest.approx(
@@ -295,6 +302,7 @@ def test_water_over_a_place() -> None:
     far = dict(mapping(box(0.0, 0.0, 0.1, 0.1)))
     row = call(water_over_a_place, "EMSR762", far)
     assert row["covered"] is False and row["products"] == []
+    assert row["status"] == "not_observed"
     assert row["water_share_of_observed"] is None and "not an observation" in row["note"]
 
     point = {"type": "Point", "coordinates": [11.9, 44.3]}

@@ -22,8 +22,10 @@ import httpx
 import pytest
 
 from copernicus_ems import (
+    COVERAGE_START,
     SENTINEL_1_GRD,
     SENTINEL_2_L2A,
+    WILDFIRE_EVENT_TYPE,
     Product,
     RapidMapping,
     detail_url,
@@ -64,6 +66,26 @@ def test_the_activation_list() -> None:
     for code in (CODE, "EMSR664"):
         assert "Italy" in by_code[code].countries
     assert by_code["EMSR664"].event_time.date().isoformat() == "2023-05-16"
+
+
+def test_the_catalogue_begins_where_the_library_says() -> None:
+    catalogue = run(lambda ems: ems.catalogue())
+    assert catalogue.coverage_start == COVERAGE_START
+    assert all(s.reason for s in catalogue.skipped)
+
+
+def test_wildfire_layers_hold_the_fire_event_type() -> None:
+    async def body(ems: RapidMapping) -> set[str]:
+        fires = await ems.activations(categories=["Wildfire"])
+        seen: set[str] = set()
+        for activation in reversed(fires[-5:]):
+            events = await ems.observed_events(activation.code, event_types=None, notations=None)
+            seen |= {f["properties"].get("event_type") for e in events for f in e.features}
+            if seen:
+                break
+        return seen
+
+    assert WILDFIRE_EVENT_TYPE in run(body)
 
 
 def test_the_detail_still_has_the_fields_the_parser_reads() -> None:

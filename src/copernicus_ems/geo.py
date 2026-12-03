@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from limen_common import BBox
+
 try:
     import shapely
     from pyproj import Geod
@@ -43,7 +45,8 @@ class ProductSummary:
     features: int
     flooded_km2: float
     observed_km2: float
-    bbox: tuple[float, float, float, float] | None
+    #: The box of what was found (a :class:`limen_common.BBox`, still a 4-tuple).
+    bbox: BBox | None
 
     @property
     def flooded_share(self) -> float:
@@ -106,7 +109,7 @@ def summarize(event: ProductEvents) -> ProductSummary:
         features=len(event.features),
         flooded_km2=area_km2(found),
         observed_km2=area_km2(mask(event)),
-        bbox=None if found.is_empty else tuple(found.bounds),  # type: ignore[arg-type]
+        bbox=None if found.is_empty else BBox(*map(float, found.bounds)),
     )
 
 

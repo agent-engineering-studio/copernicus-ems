@@ -3,8 +3,10 @@
 They take your ``httpx.AsyncClient``: timeouts, retries and pooling stay
 yours, and HTTP errors propagate. :class:`RapidMapping` wraps them for
 callers who would rather not bring one: it opens (and closes) its own,
-which retries network errors and 429/502/503/504 (the dashboard API
-answers 502 now and then).
+which retries network errors and 429/500/502/503/504 (the dashboard API
+answers 502 now and then) with the policy every Limen library shares,
+:class:`limen_common.http.RetryPolicy`: a ``Retry-After`` in seconds is
+honoured, and no wait is longer than 30 s.
 
 Layers are saved as ``.geojson`` in a directory, which is also the cache:
 a layer's URL carries its version (``_v1``), so a file already there is the
@@ -25,11 +27,16 @@ from types import TracebackType
 from typing import Any
 
 import httpx
+from limen_common import data_dir
+from limen_common.http import RetryPolicy
+from limen_common.paths import env_name
 
 from copernicus_ems.catalogue import (
     Activation,
+    Catalogue,
     Layer,
     Product,
+    SkippedActivation,
     activations_url,
     detail_url,
     parse_activations,
@@ -45,15 +52,13 @@ from copernicus_ems.events import (
 )
 from copernicus_ems.scenes import Scene, SceneMatch, fetch_scenes, find_scenes
 
-_RETRY_STATUS = frozenset({429, 502, 503, 504})
-
+#: The folder of ``DATA_ROOT`` (and of the user cache) this library owns.
+DATA_ROOT_FOLDER = "copernicus-ems"
 #: The data root the agent-engineering-studio libraries share; this one uses
 #: ``$DATA_ROOT/copernicus-ems``.
 ENV_DATA_ROOT = "DATA_ROOT"
-#: An override of the data directory for this library alone, kept for compatibility.
-ENV_DATA_DIR = "COPERNICUS_EMS_DATA_DIR"
-#: The folder of ``DATA_ROOT`` (and of the user cache) this library owns.
-DATA_ROOT_FOLDER = "copernicus-ems"
+#: The data directory of this library alone (:func:`limen_common.paths.env_name`).
+ENV_DATA_DIR = env_name(DATA_ROOT_FOLDER)  # COPERNICUS_EMS_DATA_DIR
 
 
 def default_directory() -> Path:
@@ -67,11 +72,18 @@ def default_directory() -> Path:
       libraries; this one uses ``$DATA_ROOT/copernicus-ems``;
     * else ``copernicus-ems`` in the user cache (``$XDG_CACHE_HOME``, or
       ``~/.cache``).
+
+    The first two are the rule of every Limen library
+    (:func:`limen_common.data_dir`); the last stays this library's own, not
+    ``./data/copernicus-ems``, so that a folder filled before keeps being read.
     """
-    if configured := os.environ.get(ENV_DATA_DIR, "").strip():
-        return Path(configured).expanduser()
-    if root := os.environ.get(ENV_DATA_ROOT, "").strip():
-        return Path(root).expanduser() / DATA_ROOT_FOLDER
+    variables = {
+        name: value
+        for name in (ENV_DATA_DIR, ENV_DATA_ROOT)
+        if (value := os.environ.get(name, "").strip())
+    }
+    if variables:
+        return data_dir(DATA_ROOT_FOLDER, environ=variables).expanduser()
     cache = os.environ.get("XDG_CACHE_HOME", "").strip() or "~/.cache"
     return Path(cache).expanduser() / DATA_ROOT_FOLDER
 
@@ -90,17 +102,27 @@ class ProductEvents:
     features: list[dict[str, Any]]
 
 
-async def fetch_activations(client: httpx.AsyncClient, *, page_size: int = 500) -> list[Activation]:
-    """Every public activation, following the pages."""
+async def fetch_catalogue(client: httpx.AsyncClient, *, page_size: int = 500) -> Catalogue:
+    """Every public activation, following the pages, and the rows left out (with why)."""
     out: list[Activation] = []
+    skipped: list[SkippedActivation] = []
     url: str | None = activations_url(page_size=page_size)
     while url:
         response = await client.get(url)
         response.raise_for_status()
         page = parse_activations(response.content)
         out.extend(page.activations)
+        skipped.extend(page.skipped)
         url = page.next_url
-    return out
+    return Catalogue(activations=out, skipped=skipped)
+
+
+async def fetch_activations(client: httpx.AsyncClient, *, page_size: int = 500) -> list[Activation]:
+    """Every public activation, following the pages.
+
+    :func:`fetch_catalogue` also says which rows were left out, and why.
+    """
+    return (await fetch_catalogue(client, page_size=page_size)).activations
 
 
 async def fetch_products(client: httpx.AsyncClient, code: str) -> list[Product]:
@@ -173,8 +195,24 @@ async def fetch_observed_events(
     return [events for events in found if events is not None]
 
 
+def retry_policy(retries: int = 3, backoff_s: float = 2.0) -> RetryPolicy:
+    """The shared Limen policy (:class:`limen_common.http.RetryPolicy`) with this library's waits.
+
+    Network errors and 429/500/502/503/504 are retried; the wait starts at
+    ``backoff_s`` and doubles, a ``Retry-After`` in seconds is honoured, and
+    no wait is longer than 30 s.
+    """
+    return RetryPolicy(retries=retries, backoff_s=backoff_s)
+
+
 class RetryTransport(httpx.AsyncBaseTransport):
-    """Retry network errors and 429/502/503/504, waiting ``backoff_s``, doubled each time."""
+    """Retry every request of a client with ``policy`` (default :func:`retry_policy`).
+
+    A transport rather than :func:`limen_common.http.send`, so that every
+    request of the client (Rapid Mapping, layers, STAC search) is retried
+    without each call asking for it. ``retries`` and ``backoff_s`` build the
+    policy when none is given.
+    """
 
     def __init__(
         self,
@@ -183,25 +221,33 @@ class RetryTransport(httpx.AsyncBaseTransport):
         retries: int = 3,
         backoff_s: float = 2.0,
         sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
+        policy: RetryPolicy | None = None,
     ) -> None:
         self._transport = transport or httpx.AsyncHTTPTransport()
-        self._retries = retries
-        self._backoff_s = backoff_s
+        self._policy = policy or retry_policy(retries, backoff_s)
         self._sleep = sleep
 
+    @property
+    def policy(self) -> RetryPolicy:
+        """What is retried, and how long each wait is."""
+        return self._policy
+
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        for attempt in range(self._retries + 1):
-            last = attempt == self._retries
+        rules = self._policy
+        for attempt in range(rules.retries + 1):
+            last = attempt == rules.retries
             try:
                 response = await self._transport.handle_async_request(request)
             except httpx.TransportError:
                 if last:
                     raise
-            else:
-                if response.status_code not in _RETRY_STATUS or last:
-                    return response
-                await response.aclose()
-            await self._sleep(self._backoff_s * 2**attempt)
+                await self._sleep(rules.wait(attempt))
+                continue
+            if last or not rules.should_retry(response):
+                return response
+            wait = rules.wait(attempt, response)
+            await response.aclose()
+            await self._sleep(wait)
         raise AssertionError("unreachable")  # pragma: no cover
 
     async def aclose(self) -> None:
@@ -314,6 +360,10 @@ class RapidMapping:
         return select_activations(
             found, country=country, categories=categories, since=since, until=until
         )
+
+    async def catalogue(self) -> Catalogue:
+        """Every public activation, and the rows left out: see :func:`fetch_catalogue`."""
+        return await fetch_catalogue(self._client)
 
     async def products(self, code: str) -> list[Product]:
         """The products of one activation (``EMSR762``)."""

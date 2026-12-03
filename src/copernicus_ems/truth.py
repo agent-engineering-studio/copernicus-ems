@@ -1,12 +1,13 @@
-"""The truth set of one activation: observed flood polygons and observation masks.
+"""The truth set of one activation: observed event polygons and observation masks.
 
 Needs the ``geo`` extra (``pip install copernicus-ems[geo]``: shapely and pyproj).
 
 A mask says "the satellite looked here": inside it, no polygon means
-*observed not flooded*. So a mask is given **only for the products whose
-observed layer was read**. With the layer lost (403, 5xx, unreadable body) a
-mask would call dry a place nobody knows about, and a score would count false
-alarms where the data is missing.
+*observed not affected* (not flooded, no landslide mapped, not burnt). So a
+mask is given **only for the products whose observed layer was read**. With
+the layer lost (403, 5xx, unreadable body) a mask would call dry a place
+nobody knows about, and a score would count false alarms where the data is
+missing.
 
 Three kinds of product, kept apart in :class:`ActivationTruth`:
 
@@ -19,6 +20,15 @@ Three kinds of product, kept apart in :class:`ActivationTruth`:
 
 :func:`activation_truth` is pure (products and layers in, records out);
 :func:`fetch_activation_truth` asks the service with your ``httpx.AsyncClient``.
+
+Floods are the default; ``hazard="landslide"`` (``6-Mass Movement``) or
+``hazard="fire"`` (``8-Wildfire``, the burnt areas) read the same layer with
+the same masks (:data:`copernicus_ems.events.HAZARD_FILTERS`), so a
+landslide or a fire forecast can be scored on observed positives and observed
+negatives. One caution the masks cannot carry: an AOI is drawn for the hazard
+the activation is about. A landslide mapped by a flood activation is real, but
+its AOI was not searched for every landslide: weigh "observed not affected"
+for a hazard other than the activation's own with care.
 """
 
 from __future__ import annotations
@@ -46,7 +56,7 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
 from copernicus_ems.catalogue import Activation, Product, detail_url, parse_detail
 from copernicus_ems.client import default_directory, fetch_layer, layer_path
 from copernicus_ems.errors import EmsError
-from copernicus_ems.events import FLOOD_EVENT_TYPE, FLOOD_NOTATIONS, OBSERVED_EVENT
+from copernicus_ems.events import OBSERVED_EVENT, Hazard, hazard_filter
 from copernicus_ems.geo import area_km2
 from copernicus_ems.ids import delivered_product_ids, polygon_id, product_id
 
@@ -55,8 +65,8 @@ DETAIL = "detail"
 
 
 @dataclass(frozen=True, slots=True)
-class ObservedFlood:
-    """One polygon of observed flood (lon/lat), with its two times."""
+class ObservedEvent:
+    """One polygon of an observed event (lon/lat), with its two times."""
 
     id: str
     activation_code: str
@@ -68,6 +78,12 @@ class ObservedFlood:
     event_type: str | None = None
     detection_method: str | None = None
     attributes: dict[str, Any] | None = None
+    #: The :data:`~copernicus_ems.events.Hazard` it was read for.
+    hazard: str = "flood"
+
+
+#: The name of :class:`ObservedEvent` when only floods were read; kept for the callers of 0.13.
+ObservedFlood = ObservedEvent
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,9 +101,13 @@ class ObservationMask:
 
 @dataclass(frozen=True, slots=True)
 class ActivationTruth:
-    """Flood polygons and masks of one activation, from the same detail."""
+    """Event polygons and masks of one activation, from the same detail.
 
-    floods: list[ObservedFlood]
+    ``floods`` holds the polygons of :attr:`hazard` (the name is the one of
+    0.13, when only floods were read); :attr:`events` is the same list.
+    """
+
+    floods: list[ObservedEvent]
     masks: list[ObservationMask]
     #: Products the detail lists **with no layer at all** (never delivered).
     absent_masks: list[str] = field(default_factory=list)
@@ -99,6 +119,13 @@ class ActivationTruth:
     delivered_without_event: list[str] = field(default_factory=list)
     #: What could not be read, and why: product id (or :data:`DETAIL`) to error.
     errors: dict[str, str] = field(default_factory=dict)
+    #: The :data:`~copernicus_ems.events.Hazard` the polygons are of.
+    hazard: str = "flood"
+
+    @property
+    def events(self) -> list[ObservedEvent]:
+        """The polygons of :attr:`hazard` (the same list as ``floods``)."""
+        return self.floods
 
 
 def observation_mask(product: Product) -> ObservationMask | None:
@@ -143,35 +170,43 @@ def _parts(geom: BaseGeometry) -> Iterator[BaseGeometry]:
         yield geom
 
 
-def observed_floods(
+def observed_events(
     activation: Activation,
     product: Product,
     collection: Mapping[str, Any],
     *,
+    hazard: Hazard = "flood",
     measure: Callable[[BaseGeometry], float] = area_km2,
-) -> list[ObservedFlood]:
-    """The flood polygons of one observed layer, one record per polygon part.
+) -> list[ObservedEvent]:
+    """The polygons of one :data:`~copernicus_ems.events.Hazard` in one observed layer.
 
-    The area is of the part, not of the feature: a MultiPolygon becomes
-    several records, and the area of the group on each would count the same
-    flood several times in a total.
+    One record per polygon part. The area is of the part, not of the feature:
+    a MultiPolygon becomes several records, and the area of the group on each
+    would count the same event several times in a total. A feature with no
+    area (a point, a line) is not an extent and is left out. Raises
+    :class:`ValueError` for an unknown hazard.
     """
+    types, notations = hazard_filter(hazard)
     layer = product.layers.get(OBSERVED_EVENT)
     source = layer.url.rsplit("/", 1)[-1] if layer is not None else None
-    out: list[ObservedFlood] = []
+    out: list[ObservedEvent] = []
     for position, feature in enumerate(collection["features"]):
         props = feature.get("properties") or {}
-        if props.get("event_type") != FLOOD_EVENT_TYPE:
+        if types is not None and props.get("event_type") not in types:
             continue
         notation = str(props.get("notation") or "")
-        if notation not in FLOOD_NOTATIONS or feature.get("geometry") is None:
+        if notations is not None and notation not in notations:
+            continue
+        if feature.get("geometry") is None:
             continue
         geom = shape(feature["geometry"])
         if geom.is_empty:
             continue
         for part_index, part in enumerate(_parts(geom)):
+            if part.geom_type != "Polygon":
+                continue
             out.append(
-                ObservedFlood(
+                ObservedEvent(
                     id=polygon_id(product, position, part_index),
                     activation_code=activation.code,
                     aoi_label=f"AOI{product.aoi_number:02d}",
@@ -188,9 +223,21 @@ def observed_floods(
                         "sub_category": activation.sub_category,
                         "product": source,
                     },
+                    hazard=hazard,
                 )
             )
     return out
+
+
+def observed_floods(
+    activation: Activation,
+    product: Product,
+    collection: Mapping[str, Any],
+    *,
+    measure: Callable[[BaseGeometry], float] = area_km2,
+) -> list[ObservedEvent]:
+    """The flood polygons of one observed layer: :func:`observed_events` for ``flood``."""
+    return observed_events(activation, product, collection, hazard="flood", measure=measure)
 
 
 def activation_truth(
@@ -201,6 +248,7 @@ def activation_truth(
     delivered: Collection[str] = (),
     area_crs: int | str | None = None,
     errors: Mapping[str, str] | None = None,
+    hazard: Hazard = "flood",
 ) -> ActivationTruth:
     """The truth of an activation from what was read. No network, no files.
 
@@ -208,9 +256,12 @@ def activation_truth(
     its observed layer as GeoJSON; a product missing from it, or mapped to
     ``None``, was not read. ``delivered`` is
     :func:`copernicus_ems.ids.delivered_product_ids` of the detail.
+    ``hazard`` chooses the polygons (:func:`observed_events`); the masks are
+    the same for every hazard.
     """
+    hazard_filter(hazard)  # a ValueError before any work
     measure = area_measure(area_crs)
-    floods: list[ObservedFlood] = []
+    floods: list[ObservedEvent] = []
     masks: list[ObservationMask] = []
     absent: list[str] = []
     read: list[str] = []
@@ -227,7 +278,9 @@ def activation_truth(
         mask = observation_mask(product)
         if mask is not None:
             masks.append(mask)
-        floods.extend(observed_floods(activation, product, collection, measure=measure))
+        floods.extend(
+            observed_events(activation, product, collection, hazard=hazard, measure=measure)
+        )
     return ActivationTruth(
         floods=floods,
         masks=masks,
@@ -235,6 +288,7 @@ def activation_truth(
         read_products=[*read, *absent],
         delivered_without_event=without_event,
         errors=dict(errors or {}),
+        hazard=hazard,
     )
 
 
@@ -268,21 +322,23 @@ async def fetch_activation_truth(
     *,
     directory: Path | None = None,
     area_crs: int | str | None = None,
+    hazard: Hazard = "flood",
 ) -> ActivationTruth:
-    """The flood polygons and the observation masks of an activation.
+    """The polygons of ``hazard`` (floods by default) and the observation masks of an activation.
 
     The detail is asked once; if it does not answer the truth is empty and
     ``errors`` says why under :data:`DETAIL`. A layer that cannot be read is
     in ``errors`` under its product id, and the other products go on. Layers
     are cached under ``directory`` as in :func:`copernicus_ems.fetch_layer`.
     """
+    hazard_filter(hazard)  # a ValueError before any request
     try:
         response = await client.get(detail_url(activation.code))
         response.raise_for_status()
         products = parse_detail(response.content)
         delivered = delivered_product_ids(response.content)
     except Exception as exc:
-        return ActivationTruth(floods=[], masks=[], errors={DETAIL: str(exc)[:200]})
+        return ActivationTruth(floods=[], masks=[], errors={DETAIL: str(exc)[:200]}, hazard=hazard)
     where = directory or default_directory()
     layers: dict[str, Mapping[str, Any] | None] = {}
     errors: dict[str, str] = {}
@@ -294,5 +350,11 @@ async def fetch_activation_truth(
         if error is not None:
             errors[product_id(product)] = error
     return activation_truth(
-        activation, products, layers, delivered=delivered, area_crs=area_crs, errors=errors
+        activation,
+        products,
+        layers,
+        delivered=delivered,
+        area_crs=area_crs,
+        errors=errors,
+        hazard=hazard,
     )

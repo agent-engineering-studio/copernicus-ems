@@ -29,15 +29,23 @@ from datetime import date
 autumn = await ems.activations(country="Italy", since=date(2024, 9, 1), until=date(2024, 11, 30))
 ```
 
-## Other hazards: landslides, everything
+## Other hazards: landslides, burnt areas, everything
 
 ```python
-from copernicus_ems import MASS_MOVEMENT_EVENT_TYPE
+from copernicus_ems import hazard_filter
 
-landslides = await ems.observed_events(
-    "EMSR762", event_types=[MASS_MOVEMENT_EVENT_TYPE], notations=None
-)
-everything = await ems.observed_events("EMSR762", event_types=None, notations=None)
+types, notations = hazard_filter("fire")  # also "flood", "landslide", "all"
+burnt = await ems.observed_events("EMSR932", event_types=types, notations=notations)
+```
+
+With the masks, for scoring a forecast on observed positives and observed
+negatives (`[geo]` extra):
+
+```python
+from copernicus_ems.truth import fetch_activation_truth
+
+truth = await fetch_activation_truth(http, activation, hazard="landslide")
+truth.events  # the landslide polygons; truth.masks: where the satellite looked
 ```
 
 ## The observation mask as a geometry

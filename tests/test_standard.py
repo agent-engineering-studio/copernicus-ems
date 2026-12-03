@@ -15,7 +15,8 @@ ROOT = Path(__file__).parent.parent
 SRC = ROOT / "src" / "copernicus_ems"
 
 #: Limen, its core and the sister libraries: none may be imported here. The library
-#: stands alone; what joins two libraries lives in limen-core.
+#: stands alone; what joins two libraries lives in limen-core. limen-common is not
+#: among them: it is the shared base (retry policy, data folder, box), no library's data.
 BANNED = (
     "limen",
     "limen_core",
@@ -29,7 +30,7 @@ BANNED = (
     "istat_client",
 )
 #: What each module may import beside the standard library and the package itself.
-#: The core (every module not named here) has httpx alone.
+#: The core (every module not named here) has httpx and limen-common alone.
 EXTRAS = {
     "geo": {"shapely", "pyproj"},
     "truth": {"shapely", "pyproj", "numpy"},
@@ -75,12 +76,12 @@ def test_third_party_imports_are_httpx_or_the_extra_of_the_module(path: Path) ->
         for name in imported(path)
         if name not in sys.stdlib_module_names and name != "copernicus_ems"
     }
-    assert third <= {"httpx"} | EXTRAS.get(path.stem, set()), path.stem
+    assert third <= {"httpx", "limen_common"} | EXTRAS.get(path.stem, set()), path.stem
 
 
-def test_the_core_has_one_dependency() -> None:
+def test_the_core_has_httpx_and_limen_common_alone() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    assert project["dependencies"] == ["httpx>=0.27"]
+    assert project["dependencies"] == ["httpx>=0.27", "limen-common[http]>=0.1.1"]
     listed = " ".join(d for extra in project["optional-dependencies"].values() for d in extra)
     assert not any(name.replace("_", "-") in listed for name in BANNED)
 

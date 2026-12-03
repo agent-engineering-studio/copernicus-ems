@@ -1,14 +1,21 @@
 from __future__ import annotations
 
+import asyncio
 import json
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 
+import httpx
 import pytest
 
 from copernicus_ems import (
+    COVERAGE_START,
     Activation,
+    Catalogue,
     EmsError,
+    RapidMapping,
+    SkippedActivation,
     activations_url,
     detail_url,
     parse_activations,
@@ -198,3 +205,54 @@ def test_products_name_the_images_they_were_made_from() -> None:
     assert image.resolution_class == "HR+"
     assert image.acquisition_time == first.observed_time
     assert all(p.images for p in products)
+
+
+def test_a_row_left_out_says_why() -> None:
+    rows = [
+        {"code": "EMSR1", "name": " One ", "eventTime": None},
+        {"code": "EMSR2", "eventTime": "yesterday"},
+        {"code": "EMSR3", "eventTime": "2024-01-01T00:00:00Z"},
+    ]
+    page = parse_activations(json.dumps({"count": 3, "next": None, "results": rows}))
+    assert [a.code for a in page.activations] == ["EMSR3"]
+    assert page.skipped == [
+        SkippedActivation("EMSR1", "One", "no eventTime"),
+        SkippedActivation("EMSR2", "EMSR2", "eventTime not readable: 'yesterday'"),
+    ]
+
+
+def test_the_catalogue_begins_with_its_first_activation() -> None:
+    old_event = Activation(
+        "EMSR9",
+        "x",
+        "Flood",
+        datetime(2003, 5, 14, tzinfo=UTC),  # an old event, mapped again later
+        (),
+        activation_time=datetime(2023, 4, 2, 9, tzinfo=UTC),
+    )
+    assert Catalogue([old_event]).coverage_start == date(2023, 4, 2)
+    # No activation time anywhere: the day the public list is known to begin.
+    assert Catalogue([replace(old_event, activation_time=None)]).coverage_start == COVERAGE_START
+    assert Catalogue([]).coverage_start == COVERAGE_START == date(2023, 3, 24)
+
+
+def test_fetch_catalogue_follows_the_pages_and_keeps_what_was_left_out() -> None:
+    pages = {
+        "0": {"count": 2, "next": "https://x.test/?page=1", "results": [{"code": "EMSR1"}]},
+        "1": {
+            "count": 2,
+            "next": None,
+            "results": [{"code": "EMSR2", "eventTime": "2024-01-01T00:00:00"}],
+        },
+    }
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=pages[request.url.params.get("page", "0")])
+
+    async def main() -> Catalogue:
+        async with RapidMapping(httpx.AsyncClient(transport=httpx.MockTransport(answer))) as ems:
+            return await ems.catalogue()
+
+    found = asyncio.run(main())
+    assert [a.code for a in found.activations] == ["EMSR2"]
+    assert [s.code for s in found.skipped] == ["EMSR1"]

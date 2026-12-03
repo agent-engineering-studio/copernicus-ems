@@ -1,6 +1,6 @@
 [project]
 name = "copernicus-ems"
-version = "0.13.0"
+version = "0.14.0"
 description = "Client for Copernicus EMS Rapid Mapping: activations, observation masks, observed flood extents"
 readme = "README.md"
 keywords = ["copernicus", "emergency management", "rapid mapping", "flood", "geojson", "disaster", "remote sensing"]
@@ -24,6 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "httpx>=0.27",
+    "limen-common[http]>=0.1.1",
 ]
 
 [project.optional-dependencies]

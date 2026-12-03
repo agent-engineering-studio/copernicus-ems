@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
+from limen_common.paths import env_name
 
 from copernicus_ems import (
     ENV_DATA_DIR,
@@ -19,6 +20,7 @@ from copernicus_ems import (
     fetch_layer,
     fetch_observed_events,
     fetch_products,
+    retry_policy,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -294,3 +296,33 @@ def test_send_with_a_gzip_server() -> None:
     assert response.json()["ok"] is True and response.content == body
     assert "content-encoding" not in response.headers
     assert response.headers.get("content-length") in (None, str(len(body)))
+
+
+def test_a_500_is_retried_as_every_limen_library_does() -> None:
+    transport, waits = retrying([500, 200])
+    assert status_after(transport) == 200
+    assert waits == [2.0]
+    assert transport.policy == retry_policy(retries=2)
+    assert 500 in transport.policy.statuses
+
+
+def test_a_retry_after_is_honoured_and_no_wait_is_longer_than_30_s() -> None:
+    waits: list[float] = []
+    answers = [
+        httpx.Response(503, headers={"Retry-After": "7"}),
+        httpx.Response(429, headers={"Retry-After": "3600"}),
+        httpx.Response(200),
+    ]
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    transport = RetryTransport(
+        httpx.MockTransport(lambda request: answers.pop(0)), retries=2, sleep=sleep
+    )
+    assert status_after(transport) == 200
+    assert waits == [7.0, 30.0]
+
+
+def test_the_data_directory_of_this_library_alone_is_the_limen_name() -> None:
+    assert ENV_DATA_DIR == "COPERNICUS_EMS_DATA_DIR" == env_name("copernicus-ems")

@@ -45,6 +45,33 @@ On 2 May 2023 (EMSR659) the satellite looked at 14.6 km² of Faenza and found
 An activation whose masks do not touch the place is **not in the list**. An
 empty list means "no saved activation looked here". It never means "no water".
 
+## Affected, observed not affected, not observed
+
+`place_answer(place, since=..., until=...)` folds the list into one of three
+answers for a place and a window of event times:
+
+```python
+from datetime import date
+from copernicus_ems.places import place_answer
+
+answer = place_answer(place, since=date(2023, 5, 1), until=date(2023, 5, 31))
+answer.status  # "affected", "observed_not_affected" or "not_observed"
+answer.reason  # one sentence to quote beside it
+answer.coverage_start  # where the catalogue begins (2023-03-24)
+answer.skipped  # rows of the list with no usable event time
+```
+
+- `affected`: an activation in the window mapped the event inside the place;
+- `observed_not_affected`: one looked and mapped nothing there (in the part
+  it looked at: read `observed_share` of each activation);
+- `not_observed`: nobody looked, or the window ends before the catalogue
+  begins. Nothing is known, which is not "not affected".
+
+`hazard="landslide"` or `hazard="fire"` asks the same of landslides or burnt
+land, through the same masks. An AOI is drawn for the hazard of its
+activation: a flood map that shows no landslide was not looking for every
+landslide.
+
 ## What is counted
 
 - The water is the **union** of the first issues (`DEL_PRODUCT`,

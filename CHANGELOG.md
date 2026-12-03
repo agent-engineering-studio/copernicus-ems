@@ -6,6 +6,73 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-03
+
+The library now stands on [limen-common](https://github.com/agent-engineering-studio/limen-common),
+the building blocks every Limen library shares; observed events are read for
+every hazard, not only floods; and what the catalogue leaves out is said.
+
+### Added
+
+- **Observed events for every hazard** ([#50]): `hazard_filter` and
+  `HAZARD_FILTERS` (`flood`, `landslide`, `fire`, `all`), `WILDFIRE_EVENT_TYPE`
+  (`8-Wildfire`, the burnt areas) and the `Hazard` type, in
+  `copernicus_ems.events`. `copernicus_ems.truth.observed_events(..., hazard=)`,
+  and `hazard=` on `activation_truth` and `fetch_activation_truth`: the
+  landslide or burnt-area polygons with **the same observation masks** as
+  floods, so a landslide or fire forecast can be scored on observed positives
+  and observed negatives. `ObservedEvent` (with `hazard`), and
+  `ActivationTruth.hazard` and `.events`. The facts' `hazard` takes `fire`.
+- **What was skipped, and where the catalogue begins** ([#51]):
+  `SkippedActivation`, the rows of the list with no usable `eventTime` and the
+  reason (`ActivationsPage.skipped`); `Catalogue`, `fetch_catalogue`,
+  `RapidMapping.catalogue()` and `read_catalogue` (the saved copy);
+  `COVERAGE_START` (24 March 2023, the activation of EMSR656, the first the
+  public API lists) and `Catalogue.coverage_start`. Events can be older than
+  the catalogue: it begins with the activations.
+- **Three answers for a place and a time** ([#51]):
+  `copernicus_ems.places.place_answer` gives `affected`,
+  `observed_not_affected` or `not_observed`, with the reason, the activations
+  it rests on, the coverage start and the skipped rows (`PlaceAnswer`,
+  `PlaceStatus`, `place_status`); `PlaceWater.status` and `.hazard`;
+  `since`, `until` and `hazard` on `water_over_place`, `hazard` on
+  `saved_events` and `place_water`.
+- Every result of `copernicus_ems.facts` carries `coverage_start`;
+  `list_activations` also `skipped`, `water_over_a_place` also `status`.
+  `ANSWER_RULES` say what the three statuses, the coverage start and the
+  skipped rows mean.
+- `retry_policy()` and `RetryTransport(policy=...)`, `RetryTransport.policy`.
+
+### Changed
+
+- The library depends on `limen-common[http]>=0.1.1` ([#52]).
+- **A 500 is now retried**, as by every Limen library (it was 429, 502, 503
+  and 504): `RetryTransport` and `init` use
+  `limen_common.http.RetryPolicy`. A `Retry-After` in seconds is now
+  honoured, and no wait is longer than 30 s. The waits still start at 2 s.
+- `default_directory()` follows `limen_common.data_dir` for the variables:
+  `COPERNICUS_EMS_DATA_DIR` (now the name every Limen library gives its own
+  folder), then `DATA_ROOT`. Without either it is still the user cache, not
+  `./data/copernicus-ems`, so a folder already filled keeps being read.
+- `ProductSummary.bbox` is a `limen_common.BBox` (west, south, east, north):
+  still a 4-tuple, so nothing that unpacked or indexed it changes.
+- `facts.HAZARDS` is `events.HAZARD_FILTERS`; `facts.Hazard` is
+  `events.Hazard`. A hazard that is not known raises `ValueError` naming the
+  one given.
+- A feature with no area (a point, a line) is no longer a polygon of the
+  truth set: it is not an extent. None of the published layers has one.
+
+### Deprecated
+
+- `ObservedFlood` is an alias of `ObservedEvent`, kept for one minor
+  release. `ActivationTruth.floods` stays (it holds the polygons of
+  `ActivationTruth.hazard`, floods by default); `.events` is the same list
+  under a name that fits every hazard.
+
+[#50]: https://github.com/agent-engineering-studio/copernicus-ems/issues/50
+[#51]: https://github.com/agent-engineering-studio/copernicus-ems/issues/51
+[#52]: https://github.com/agent-engineering-studio/copernicus-ems/issues/52
+
 ## [0.13.0] - 2026-11-29
 
 The library handles data only: a tool server for assistants lives in another
