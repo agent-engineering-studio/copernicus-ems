@@ -713,7 +713,7 @@ above 90%, and contributions are accepted under Apache-2.0.
 | Idea | Why it matters | Good for |
 |---|---|---|
 | 📊 **Area statistics and GeoParquet export** (`[geo]` extra) | Numbers and files for GIS and ML | intermediate |
-| 🧪 **Fine-tuning notebook** on an EO foundation model | `pairs` → a flood model, scored with `evaluate` | advanced |
+| 🧪 **Fine-tuning notebook** on an EO foundation model | `pairs` → a flood model, scored with `evaluate`; cost and plan in [the estimate](docs/eo-finetuning-estimate.md) | advanced |
 | 📈 **Statistical API water time series** (CDSE) | Water between EMS maps, for Limen | intermediate |
 | 🏛️ **Legacy activations** (before 2023) | Ten more years of floods | advanced |
 

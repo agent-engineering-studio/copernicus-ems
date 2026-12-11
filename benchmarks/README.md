@@ -60,3 +60,17 @@ which place a number is said of: "135.3 km² of water in Faenza" passes,
 because 135.3 is a real figure (of Lugo). The set records this on purpose, so
 the limit stays visible. Closing it needs a check that ties each number to
 its area: see the roadmap.
+
+## Frozen-embedding probe (issue #32)
+
+```bash
+uv run pytest tests/test_frozen_probe.py
+```
+
+`frozen_probe.py` is not a set of cases but the protocol for measuring a
+pretrained EO encoder (TerraMind, Clay) on the Italian floods, written before
+any model is downloaded: leave one activation out, a ridge probe on patch
+embeddings, scores inside the observation mask with independent labels apart,
+and a gate against notebook 07's CSI 0.228 that one flood cannot pass alone.
+Its tests use a stub encoder on synthetic chips. See
+[the estimate](../docs/eo-finetuning-estimate.md).

@@ -260,7 +260,8 @@ Earth-observation foundation model for flood segmentation — for example
 [Prithvi](https://huggingface.co/ibm-nasa-geospatial),
 TerraMind or Clay — and score it with the metrics of (1). This is
 documentation, not library code: a notebook in `examples/`, compared with
-the Sen1Floods11 baseline.
+the Sen1Floods11 baseline. Cost, licences, risks and the gates before any
+spend: [Estimate: pretrained EO models](eo-finetuning-estimate.md).
 
 ### 6. Situation reports from computed facts (later)
 
