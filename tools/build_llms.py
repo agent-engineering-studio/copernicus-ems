@@ -88,6 +88,8 @@ DESCRIPTIONS = {
     "Sentinel-1 to the quality check",
     "roadmap.md": "what was built, what was measured, what is open, and how the AI features fit "
     "the rule that numbers come from the data",
+    "eo-finetuning-estimate.md": "cost, licences and risks of a pretrained EO model "
+    "(TerraMind, Clay) on the Italian floods, frozen or fine-tuned, and the verdict",
     "changelog.md": "what changed in each release",
 }
 

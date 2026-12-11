@@ -28,6 +28,7 @@ nav = [
   { "Notebooks" = "notebooks.md" },
   { "API reference" = "api.md" },
   { "Roadmap & AI" = "roadmap.md" },
+  { "Estimate: EO models" = "eo-finetuning-estimate.md" },
   { "Changelog" = "changelog.md" },
 ]
 

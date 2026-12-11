@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Estimate for pretrained EO models** ([#32]): `docs/eo-finetuning-estimate.md`,
+  the cost of a frozen TerraMind / Clay encoder on CPU against fine-tuning on a
+  free or rented GPU, the licences, the risks and the verdict (frozen probe on
+  CPU: GO as a measurement; fine-tuning and finer imagery: NO-GO for now). No
+  model was run and nothing was bought.
+- `benchmarks/frozen_probe.py`: the protocol of that measurement, fixed before
+  any model is downloaded: an `Embedder` protocol, a stub encoder,
+  leave-one-activation-out ridge probe scored inside the observation mask with
+  independent labels apart, and the `gate` against notebook 07's CSI 0.228.
+  Offline tests on synthetic chips; not part of the installed package.
+
 ## [0.14.0] - 2026-12-03
 
 The library now stands on [limen-common](https://github.com/agent-engineering-studio/limen-common),
@@ -72,6 +85,7 @@ every hazard, not only floods; and what the catalogue leaves out is said.
 [#50]: https://github.com/agent-engineering-studio/copernicus-ems/issues/50
 [#51]: https://github.com/agent-engineering-studio/copernicus-ems/issues/51
 [#52]: https://github.com/agent-engineering-studio/copernicus-ems/issues/52
+[#32]: https://github.com/agent-engineering-studio/copernicus-ems/issues/32
 
 ## [0.13.0] - 2026-11-29
 
