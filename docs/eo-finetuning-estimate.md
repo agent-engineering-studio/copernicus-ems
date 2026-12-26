@@ -11,6 +11,9 @@ Written 11 December 2026.
     measures them. This page authorises **no purchase**: every PU and every
     paid GPU hour needs its own go-ahead.
 
+**Update, 26 December 2026.** The frozen probe was run: NO-GO, see
+[the results](terramind-frozen-results.md). By the plan below, fine-tuning stays NO-GO.
+
 **The question.** Does a pretrained Earth-observation (EO) model find the
 water the radar thresholds of the notebooks miss, and what would finding out
 cost?

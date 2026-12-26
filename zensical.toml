@@ -29,6 +29,8 @@ nav = [
   { "API reference" = "api.md" },
   { "Roadmap & AI" = "roadmap.md" },
   { "Estimate: EO models" = "eo-finetuning-estimate.md" },
+  { "TerraMind, frozen: protocol" = "terramind-frozen-protocol.md" },
+  { "TerraMind, frozen: results" = "terramind-frozen-results.md" },
   { "Changelog" = "changelog.md" },
 ]
 
