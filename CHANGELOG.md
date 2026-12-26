@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **TerraMind Tiny, frozen, measured** (limen#1072): `benchmarks/terramind.py`, with the
+  protocol and the results in `docs/`. NO-GO: CSI 0.225 against 0.228 of the simple
+  threshold, with more false alarms. Not part of the installed package.
 - **Estimate for pretrained EO models** ([#32]): `docs/eo-finetuning-estimate.md`,
   the cost of a frozen TerraMind / Clay encoder on CPU against fine-tuning on a
   free or rented GPU, the licences, the risks and the verdict (frozen probe on

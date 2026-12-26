@@ -62,6 +62,7 @@ dev = [
     "pytest-cov>=6.0",
     "rasterio>=1.4",
     "ruff>=0.8",
+    "scipy>=1.14",
     "shapely>=2.0",
     "starlette>=0.40",
     "types-shapely>=2.1.0.20261030",
@@ -102,7 +103,16 @@ warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
 # No type information shipped.
-module = ["rasterio", "rasterio.*", "pyarrow", "pyarrow.*", "griffe"]
+module = [
+    "rasterio",
+    "rasterio.*",
+    "pyarrow",
+    "pyarrow.*",
+    "griffe",
+    "scipy.*",
+    "torch",
+    "terratorch",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
