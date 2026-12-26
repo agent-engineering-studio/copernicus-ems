@@ -90,6 +90,10 @@ DESCRIPTIONS = {
     "the rule that numbers come from the data",
     "eo-finetuning-estimate.md": "cost, licences and risks of a pretrained EO model "
     "(TerraMind, Clay) on the Italian floods, frozen or fine-tuned, and the verdict",
+    "terramind-frozen-protocol.md": "how the frozen TerraMind Tiny was measured, written before "
+    "any score: data, methods, the conditions for a GO",
+    "terramind-frozen-results.md": "what the frozen TerraMind Tiny scored on the Italian floods: "
+    "NO-GO against the simple radar threshold",
     "changelog.md": "what changed in each release",
 }
 
