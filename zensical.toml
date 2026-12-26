@@ -31,6 +31,8 @@ nav = [
   { "Estimate: EO models" = "eo-finetuning-estimate.md" },
   { "TerraMind, frozen: protocol" = "terramind-frozen-protocol.md" },
   { "TerraMind, frozen: results" = "terramind-frozen-results.md" },
+  { "TerraMind, fine-tuned: protocol" = "terramind-impactmesh-protocol.md" },
+  { "TerraMind, fine-tuned: results" = "terramind-impactmesh-results.md" },
   { "Changelog" = "changelog.md" },
 ]
 

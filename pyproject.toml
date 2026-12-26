@@ -112,6 +112,9 @@ module = [
     "scipy.*",
     "torch",
     "terratorch",
+    "terratorch.*",
+    "yaml",
+    "zarr",
 ]
 ignore_missing_imports = true
 

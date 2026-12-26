@@ -90,6 +90,10 @@ DESCRIPTIONS = {
     "the rule that numbers come from the data",
     "eo-finetuning-estimate.md": "cost, licences and risks of a pretrained EO model "
     "(TerraMind, Clay) on the Italian floods, frozen or fine-tuned, and the verdict",
+    "terramind-impactmesh-protocol.md": "how the published fine-tuned TerraMind models were "
+    "measured on floods and wildfires, written before the scores",
+    "terramind-impactmesh-results.md": "what they scored: GO for floods and for wildfires, "
+    "but no wildfire map under cloud",
     "terramind-frozen-protocol.md": "how the frozen TerraMind Tiny was measured, written before "
     "any score: data, methods, the conditions for a GO",
     "terramind-frozen-results.md": "what the frozen TerraMind Tiny scored on the Italian floods: "

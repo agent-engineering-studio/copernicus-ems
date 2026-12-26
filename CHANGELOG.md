@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **TerraMind fine-tuned on floods and wildfires, measured** (limen#1050):
+  `benchmarks/impactmesh.py`, with the protocol and the results in `docs/`. GO on events the
+  weights never saw: CSI 0.632 against 0.417 for floods, 0.843 against 0.673 for wildfires.
+  Without Sentinel-2 the wildfire model does not work. Not part of the installed package.
 - **TerraMind Tiny, frozen, measured** (limen#1072): `benchmarks/terramind.py`, with the
   protocol and the results in `docs/`. NO-GO: CSI 0.225 against 0.228 of the simple
   threshold, with more false alarms. Not part of the installed package.
